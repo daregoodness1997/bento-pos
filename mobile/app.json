@@ -1,0 +1,25 @@
+{
+  "expo": {
+    "name": "BentoPOS",
+    "slug": "bentopos-mobile",
+    "version": "0.1.0",
+    "sdkVersion": "54.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#0b1012",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.bentopos.mobile"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#0b1012"
+      },
+      "package": "com.bentopos.mobile"
+    },
+    "web": {
+      "bundler": "metro"
+    },
+    "plugins": []
+  }
+}

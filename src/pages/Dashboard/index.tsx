@@ -1,15 +1,24 @@
 import React, { memo, useMemo, useState } from 'react';
 
 import { DashboardLayout } from 'layouts';
-import { AppInput, MenuCard, PageHeader, SearchIcon } from 'components';
+import {
+  AppInput,
+  MenuCard,
+  MenuItemPanel,
+  PageHeader,
+  PlusIcon,
+  SearchIcon,
+} from 'components';
 import { useOrder, useStore } from 'context';
-import { CATEGORIES } from './constants';
 
 const Dashboard = () => {
   const [query, setQuery] = useState('');
-  const { data } = useStore();
+  const [menuPanelOpen, setMenuPanelOpen] = useState(false);
+  const { data, can } = useStore();
   const { department, setDepartment, itemCount, orderType, setOrderType } =
     useOrder();
+  const canManageMenu = can('manageInventory');
+  const { departments } = data.settings;
 
   const visibleMenu = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
@@ -59,7 +68,7 @@ const Dashboard = () => {
         </div>
 
         <div className="category-tabs" aria-label="Departments">
-          {CATEGORIES.map((name) => (
+          {departments.map((name) => (
             <button
               className={`category-tab ${department === name ? 'is-active' : ''}`}
               key={name}
@@ -70,6 +79,17 @@ const Dashboard = () => {
             </button>
           ))}
         </div>
+
+        {canManageMenu && (
+          <button
+            className="secondary-button menu-toolbar__add"
+            onClick={() => setMenuPanelOpen(true)}
+            type="button"
+          >
+            <PlusIcon />
+            Add item
+          </button>
+        )}
       </div>
 
       {visibleMenu.length > 0 ? (
@@ -84,6 +104,12 @@ const Dashboard = () => {
           <p>Try another name or switch department.</p>
         </div>
       )}
+
+      <MenuItemPanel
+        defaultCategory={department}
+        onClose={() => setMenuPanelOpen(false)}
+        open={menuPanelOpen}
+      />
     </DashboardLayout>
   );
 };

@@ -1,11 +1,5 @@
 import { z } from 'zod';
 
-export const departmentValues = [
-  'Restaurant',
-  'Bar',
-  'Snooker',
-  'Viewing',
-] as const;
 export const orderTypeValues = ['Dine in', 'Takeaway', 'Delivery'] as const;
 export const tenderValues = ['Cash', 'Transfer', 'POS', 'Credit'] as const;
 export const payMethodValues = ['Cash', 'Transfer', 'POS'] as const;
@@ -173,7 +167,7 @@ export type DayCloseValues = z.infer<typeof dayCloseSchema>;
 export const inventoryItemSchema = z
   .object({
     name: requiredText('Name'),
-    category: z.enum(departmentValues),
+    category: requiredText('Department'),
     unit: requiredText('Unit'),
     openingStock: nonNegativeNumber('Opening stock'),
     cost: nonNegativeNumber('Cost'),
@@ -193,7 +187,7 @@ export type InventoryItemValues = z.infer<typeof inventoryItemSchema>;
 
 export const menuItemSchema = z.object({
   name: requiredText('Name'),
-  category: z.enum(departmentValues),
+  category: requiredText('Department'),
   price: nonNegativeNumber('Price'),
   prepTime: nonNegativeNumber('Prep time'),
   badge: z.string().trim(),
@@ -251,7 +245,7 @@ export type SaleLineValues = z.infer<typeof saleLineSchema>;
 
 export const saleSchema = z
   .object({
-    department: z.enum(departmentValues),
+    department: requiredText('Department'),
     orderType: z.enum(orderTypeValues),
     tender: z.enum(tenderValues),
     customerId: z.string(),

@@ -8,6 +8,8 @@ import PrintActions from './PrintActions';
 import ThermalPrinterPanel from './ThermalPrinterPanel';
 
 export * from './form';
+export * from './MenuItemPanel';
+export * from './RecordForms';
 export * from './icons';
 export * from './ui';
 

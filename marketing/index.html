@@ -1,0 +1,834 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BentoPOS — Point of sale for desktop and mobile</title>
+  <meta name="description" content="BentoPOS is a point of sale for desktop and mobile. Sell offline, track inventory and vendors, and sync when you're back online.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --paper: #f3f2ee;
+      --paper-deep: #e8e6e0;
+      --ink: #182325;
+      --ink-soft: #4a585a;
+      --ink-muted: #6d7c7e;
+      --line: #cfcac0;
+      --signal: #c47d0e;
+      --signal-soft: #f0d9a8;
+      --screen: #11191b;
+      --screen-2: #192426;
+      --screen-line: #2c3b3d;
+      --mint: #7fb59a;
+      --danger: #d45d4a;
+      --radius: 4px;
+      --serif: "Newsreader", Georgia, serif;
+      --sans: "IBM Plex Sans", -apple-system, sans-serif;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+    }
+
+    body {
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: var(--sans);
+      font-size: 17px;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    img { max-width: 100%; display: block; }
+    a { color: inherit; }
+
+    .wrap {
+      width: min(1180px, calc(100% - 48px));
+      margin: 0 auto;
+    }
+
+    .site-nav {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(243, 242, 238, 0.92);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--line);
+    }
+
+    .site-nav .wrap {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      padding: 18px 0;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      text-decoration: none;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    .brand-mark {
+      display: grid;
+      place-items: center;
+      width: 34px;
+      height: 34px;
+      background: var(--ink);
+      color: var(--paper);
+      font-family: var(--serif);
+      font-size: 22px;
+      font-weight: 500;
+      line-height: 1;
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 28px;
+      font-size: 15px;
+      color: var(--ink-soft);
+    }
+
+    .nav-links a {
+      text-decoration: none;
+    }
+
+    .nav-links a:hover { color: var(--ink); }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 13px 22px;
+      border: 1px solid transparent;
+      font: inherit;
+      font-size: 15px;
+      font-weight: 500;
+      text-decoration: none;
+      cursor: pointer;
+      transition: background 160ms ease, color 160ms ease, border-color 160ms ease;
+    }
+
+    .btn-primary {
+      background: var(--ink);
+      color: var(--paper);
+    }
+    .btn-primary:hover { background: #243133; }
+
+    .btn-ghost {
+      border-color: var(--line);
+      color: var(--ink);
+      background: transparent;
+    }
+    .btn-ghost:hover { border-color: var(--ink-soft); }
+
+    .hero {
+      padding: 72px 0 0;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .hero-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+      gap: 56px;
+      align-items: end;
+    }
+
+    .hero-copy {
+      padding-bottom: 72px;
+      max-width: 640px;
+    }
+
+    h1, h2, h3, p { margin: 0; }
+
+    h1 {
+      font-family: var(--serif);
+      font-size: clamp(3rem, 7vw, 5.6rem);
+      line-height: 0.96;
+      letter-spacing: -0.035em;
+      font-weight: 500;
+      text-wrap: balance;
+      max-width: 11ch;
+    }
+
+    .hero-copy .lead {
+      margin-top: 28px;
+      max-width: 34rem;
+      font-size: 1.125rem;
+      color: var(--ink-soft);
+    }
+
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin-top: 36px;
+    }
+
+    .hero-note {
+      margin-top: 28px;
+      padding-top: 20px;
+      border-top: 1px solid var(--line);
+      font-size: 14px;
+      color: var(--ink-muted);
+      max-width: 34rem;
+    }
+
+    .hero-screen {
+      background: var(--screen);
+      color: #f3f1e9;
+      padding: 20px;
+      border: 1px solid #243133;
+      border-bottom: 0;
+      box-shadow: 0 24px 60px rgba(24, 35, 37, 0.18);
+    }
+
+    .screen-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--screen-line);
+      font-size: 13px;
+      color: #9aabaa;
+    }
+
+    .screen-bar strong { color: #f3f1e9; font-weight: 500; }
+
+    .screen-body {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 240px;
+      gap: 16px;
+      padding-top: 16px;
+      min-height: 420px;
+    }
+
+    .screen-menu {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      align-content: start;
+    }
+
+    .menu-item {
+      padding: 14px;
+      background: var(--screen-2);
+      border: 1px solid var(--screen-line);
+    }
+
+    .menu-item .name { font-size: 14px; font-weight: 500; }
+    .menu-item .meta {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 18px;
+      font-size: 13px;
+      color: #9aabaa;
+    }
+    .menu-item .price { color: var(--signal-soft); }
+
+    .screen-ticket {
+      background: #0e1517;
+      border: 1px solid var(--screen-line);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .ticket-head {
+      font-size: 13px;
+      color: #9aabaa;
+      padding-bottom: 12px;
+      border-bottom: 1px dashed var(--screen-line);
+    }
+    .ticket-head strong { display: block; color: #f3f1e9; font-size: 16px; margin-top: 4px; }
+
+    .ticket-lines { padding: 14px 0; flex: 1; }
+    .ticket-line {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 8px 0;
+      font-size: 13px;
+      color: #d6ddd9;
+    }
+    .ticket-line span:last-child { color: #9aabaa; }
+
+    .ticket-total {
+      padding-top: 14px;
+      border-top: 1px dashed var(--screen-line);
+      display: flex;
+      justify-content: space-between;
+      font-size: 14px;
+    }
+    .ticket-total strong { color: var(--signal-soft); font-size: 18px; font-weight: 500; }
+
+    .ticket-pay {
+      margin-top: 14px;
+      padding: 12px;
+      background: var(--signal);
+      color: #182325;
+      text-align: center;
+      font-weight: 600;
+      font-size: 14px;
+    }
+
+    section { padding: 88px 0; }
+
+    .section-head {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 32px;
+      margin-bottom: 48px;
+      align-items: end;
+    }
+
+    h2 {
+      font-family: var(--serif);
+      font-size: clamp(2.2rem, 4.8vw, 3.8rem);
+      line-height: 1.02;
+      letter-spacing: -0.03em;
+      font-weight: 500;
+      text-wrap: balance;
+      max-width: 12ch;
+    }
+
+    .section-head p {
+      max-width: 34rem;
+      color: var(--ink-soft);
+      justify-self: end;
+    }
+
+    .capabilities {
+      border-bottom: 1px solid var(--line);
+    }
+
+    .cap-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      border-top: 1px solid var(--line);
+      border-left: 1px solid var(--line);
+    }
+
+    .cap {
+      padding: 32px 28px 36px;
+      border-right: 1px solid var(--line);
+      border-bottom: 1px solid var(--line);
+    }
+
+    .cap-num {
+      font-family: var(--serif);
+      font-size: 2rem;
+      line-height: 1;
+      color: var(--signal);
+      margin-bottom: 28px;
+    }
+
+    .cap h3 {
+      font-size: 1.1rem;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      margin-bottom: 12px;
+    }
+
+    .cap p {
+      font-size: 15px;
+      color: var(--ink-soft);
+      max-width: 28rem;
+    }
+
+    .flow {
+      background: var(--paper-deep);
+      border-bottom: 1px solid var(--line);
+    }
+
+    .flow-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 40px;
+    }
+
+    .flow-step {
+      padding-top: 24px;
+      border-top: 2px solid var(--ink);
+    }
+
+    .flow-step .step-n {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink-muted);
+      margin-bottom: 16px;
+    }
+
+    .flow-step h3 {
+      font-family: var(--serif);
+      font-size: 1.75rem;
+      font-weight: 500;
+      line-height: 1.15;
+      margin-bottom: 12px;
+    }
+
+    .flow-step p {
+      font-size: 15px;
+      color: var(--ink-soft);
+      max-width: 30rem;
+    }
+
+    .details {
+      border-bottom: 1px solid var(--line);
+    }
+
+    .detail-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0;
+      border: 1px solid var(--line);
+    }
+
+    .detail {
+      padding: 36px 32px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .detail:nth-child(odd) { border-right: 1px solid var(--line); }
+    .detail:nth-last-child(-n+2) { border-bottom: 0; }
+
+    .detail h3 {
+      font-size: 1rem;
+      font-weight: 600;
+      margin-bottom: 10px;
+    }
+
+    .detail p {
+      font-size: 15px;
+      color: var(--ink-soft);
+      max-width: 34rem;
+    }
+
+    .proof {
+      background: var(--screen);
+      color: #f3f1e9;
+    }
+
+    .proof .section-head p { color: #9aabaa; }
+    .proof h2 { color: #f3f1e9; max-width: 13ch; }
+
+    .proof-grid {
+      display: grid;
+      grid-template-columns: 1.1fr 0.9fr;
+      gap: 24px;
+    }
+
+    .proof-card {
+      border: 1px solid var(--screen-line);
+      padding: 28px;
+      background: var(--screen-2);
+    }
+
+    .proof-card h3 {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--signal-soft);
+      margin-bottom: 20px;
+    }
+
+    .ledger-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--screen-line);
+      font-size: 14px;
+      color: #d6ddd9;
+    }
+    .ledger-row:last-child { border-bottom: 0; padding-bottom: 0; }
+    .ledger-row span:last-child { color: #9aabaa; font-variant-numeric: tabular-nums; }
+    .ledger-row strong { color: #f3f1e9; font-weight: 500; }
+
+    .proof-list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      display: grid;
+      gap: 16px;
+    }
+
+    .proof-list li {
+      padding-left: 18px;
+      position: relative;
+      font-size: 15px;
+      color: #c8d2cf;
+    }
+
+    .proof-list li::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 0.65em;
+      width: 8px;
+      height: 1px;
+      background: var(--signal);
+    }
+
+    .cta {
+      padding: 96px 0;
+    }
+
+    .cta-box {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 32px;
+      align-items: center;
+      padding: 48px;
+      border: 1px solid var(--line);
+      background: linear-gradient(180deg, #f7f6f2 0%, var(--paper-deep) 100%);
+    }
+
+    .cta h2 { max-width: 14ch; margin-bottom: 16px; }
+    .cta p { color: var(--ink-soft); max-width: 34rem; }
+
+    .site-footer {
+      padding: 56px 0 0;
+      border-top: 1px solid var(--line);
+      color: var(--ink-soft);
+    }
+
+    .footer-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.2fr) repeat(3, minmax(0, 1fr));
+      gap: 48px;
+      padding-bottom: 48px;
+    }
+
+    .footer-brand p {
+      margin-top: 16px;
+      max-width: 28rem;
+      font-size: 15px;
+      color: var(--ink-muted);
+    }
+
+    .footer-col h3 {
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--ink);
+      margin-bottom: 14px;
+    }
+
+    .footer-col ul {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      display: grid;
+      gap: 10px;
+    }
+
+    .footer-col a, .footer-col li {
+      font-size: 15px;
+      color: var(--ink-soft);
+      text-decoration: none;
+    }
+
+    .footer-col a:hover { color: var(--ink); }
+
+    .footer-bottom {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      padding: 20px 0 32px;
+      border-top: 1px solid var(--line);
+      font-size: 13px;
+      color: var(--ink-muted);
+    }
+
+    @media (max-width: 980px) {
+      .hero-grid, .section-head, .proof-grid, .cta-box {
+        grid-template-columns: 1fr;
+      }
+      .section-head p { justify-self: start; }
+      .hero-copy { padding-bottom: 40px; }
+      h1 { max-width: 12ch; }
+      .screen-body { grid-template-columns: 1fr; }
+      .screen-ticket { max-width: 320px; }
+      .cap-grid { grid-template-columns: 1fr 1fr; }
+      .footer-grid { grid-template-columns: 1fr 1fr; gap: 36px; }
+    }
+
+    @media (max-width: 680px) {
+      .wrap { width: min(1180px, calc(100% - 32px)); }
+      .nav-links a:not(.btn) { display: none; }
+      section { padding: 64px 0; }
+      .hero { padding-top: 48px; }
+      .cap-grid, .flow-grid, .detail-grid, .footer-grid { grid-template-columns: 1fr; }
+      .detail:nth-child(odd) { border-right: 0; }
+      .detail:nth-last-child(-n+2) { border-bottom: 1px solid var(--line); }
+      .detail:last-child { border-bottom: 0; }
+      .cta-box { padding: 32px 24px; }
+      .hero-screen { padding: 16px; }
+      .screen-menu { grid-template-columns: 1fr; }
+      .footer-grid { gap: 32px; padding-bottom: 36px; }
+    }
+  </style>
+</head>
+<body>
+  <nav class="site-nav">
+    <div class="wrap">
+      <a class="brand" href="#top" aria-label="BentoPOS home">
+        <span class="brand-mark">B</span>
+        <span>BentoPOS</span>
+      </a>
+      <div class="nav-links">
+        <a href="#capabilities">Capabilities</a>
+        <a href="#flow">How it runs</a>
+        <a href="#details">Details</a>
+        <a class="btn btn-primary" href="#contact">Request a demo</a>
+      </div>
+    </div>
+  </nav>
+
+  <main id="top">
+    <header class="hero">
+      <div class="wrap hero-grid">
+        <div class="hero-copy">
+          <h1>Sell anywhere. Stay in sync.</h1>
+          <p class="lead">BentoPOS is a point of sale for desktop and mobile. Take sales offline, keep inventory and vendor records on hand, and sync your data when you’re connected.</p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="#contact">Request a demo</a>
+            <a class="btn btn-ghost" href="#capabilities">See what it does</a>
+          </div>
+          <p class="hero-note">Built for businesses that need a reliable register at the counter and on the go.</p>
+        </div>
+
+        <div class="hero-screen" aria-label="BentoPOS register preview">
+          <div class="screen-bar">
+            <span><strong>Register</strong> · Dinner service</span>
+            <span>Sat 14:32</span>
+          </div>
+          <div class="screen-body">
+            <div class="screen-menu">
+              <div class="menu-item">
+                <div class="name">Jollof Rice</div>
+                <div class="meta"><span>Kitchen</span><span class="price">₦3,500</span></div>
+              </div>
+              <div class="menu-item">
+                <div class="name">Grilled Chicken</div>
+                <div class="meta"><span>Kitchen</span><span class="price">₦4,200</span></div>
+              </div>
+              <div class="menu-item">
+                <div class="name">Chapman</div>
+                <div class="meta"><span>Bar</span><span class="price">₦2,000</span></div>
+              </div>
+              <div class="menu-item">
+                <div class="name">Plantain Side</div>
+                <div class="meta"><span>Kitchen</span><span class="price">₦1,200</span></div>
+              </div>
+            </div>
+            <div class="screen-ticket">
+              <div class="ticket-head">
+                Ticket 0148
+                <strong>Dine in</strong>
+              </div>
+              <div class="ticket-lines">
+                <div class="ticket-line"><span>Jollof Rice × 1</span><span>₦3,500</span></div>
+                <div class="ticket-line"><span>Grilled Chicken × 1</span><span>₦4,200</span></div>
+                <div class="ticket-line"><span>Chapman × 2</span><span>₦4,000</span></div>
+              </div>
+              <div class="ticket-total"><span>Total</span><strong>₦11,700</strong></div>
+              <div class="ticket-pay">Collect payment</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <section class="capabilities" id="capabilities">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>Everything you need to run sales.</h2>
+          <p>BentoPOS covers daily operations on desktop and mobile, with offline-first sales and remote sync when you’re online.</p>
+        </div>
+        <div class="cap-grid">
+          <article class="cap">
+            <div class="cap-num">01</div>
+            <h3>Sell from the register</h3>
+            <p>Create tickets, add items, adjust quantities, and collect payment from a simple register screen.</p>
+          </article>
+          <article class="cap">
+            <div class="cap-num">02</div>
+            <h3>Work offline</h3>
+            <p>Keep taking sales even when your connection drops. Your work is saved locally and ready to sync later.</p>
+          </article>
+          <article class="cap">
+            <div class="cap-num">03</div>
+            <h3>Sync when connected</h3>
+            <p>When you’re back online, BentoPOS syncs your data so records stay up to date across devices.</p>
+          </article>
+          <article class="cap">
+            <div class="cap-num">04</div>
+            <h3>Track inventory</h3>
+            <p>Keep stock levels up to date as you sell. See what’s available, what’s low, and what needs restocking.</p>
+          </article>
+          <article class="cap">
+            <div class="cap-num">05</div>
+            <h3>Manage vendors</h3>
+            <p>Record deliveries, track what you owe, and log payments. Outstanding balances are easy to see.</p>
+          </article>
+          <article class="cap">
+            <div class="cap-num">06</div>
+            <h3>Desktop and mobile</h3>
+            <p>Use BentoPOS on a desktop register or on mobile when you need to move around the business.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="flow" id="flow">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>Get started in three steps.</h2>
+          <p>Set up your account, add your business details, then start selling.</p>
+        </div>
+        <div class="flow-grid">
+          <div class="flow-step">
+            <div class="step-n">Step 1</div>
+            <h3>Create an owner account</h3>
+            <p>When you install BentoPOS, you start by creating the owner account for your business.</p>
+          </div>
+          <div class="flow-step">
+            <div class="step-n">Step 2</div>
+            <h3>Add your items and team</h3>
+            <p>Add your menu or products, inventory, vendors, and team members in the setup screen.</p>
+          </div>
+          <div class="flow-step">
+            <div class="step-n">Step 3</div>
+            <h3>Start selling</h3>
+            <p>Once setup is done, open the register and start taking sales and tracking your records.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="details" id="details">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>Built for everyday use.</h2>
+          <p>Simple tools for the things you do every day at the counter, in the back office, and on the move.</p>
+        </div>
+        <div class="detail-grid">
+          <article class="detail">
+            <h3>Offline-first register</h3>
+            <p>Take orders and record activity even without internet. BentoPOS keeps working locally when your connection is unreliable.</p>
+          </article>
+          <article class="detail">
+            <h3>Remote sync</h3>
+            <p>Sync data when you’re connected so your desktop and mobile devices stay up to date.</p>
+          </article>
+          <article class="detail">
+            <h3>Vendor and inventory records</h3>
+            <p>Track deliveries, payments, stock levels, and product movement in the same system you use to sell.</p>
+          </article>
+          <article class="detail">
+            <h3>Team access</h3>
+            <p>Give owners and staff the access they need. Sensitive settings and management tools stay with the right people.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="proof">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>Keep track as you work.</h2>
+          <p>Sales, stock, and vendor balances stay in the same system, so your records are easier to understand.</p>
+        </div>
+        <div class="proof-grid">
+          <div class="proof-card">
+            <h3>Example vendor record</h3>
+            <div class="ledger-row"><span><strong>Fresh Produce Co.</strong></span><span>₦42,000 due</span></div>
+            <div class="ledger-row"><span>Tomatoes · 10 kg</span><span>Paid ₦8,000</span></div>
+            <div class="ledger-row"><span>Rice · 25 kg</span><span>Unpaid</span></div>
+            <div class="ledger-row"><span>Last payment</span><span>₦8,000</span></div>
+          </div>
+          <div class="proof-card">
+            <h3>What you get</h3>
+            <ul class="proof-list">
+              <li>A register screen for taking sales.</li>
+              <li>Inventory records connected to the products you sell.</li>
+              <li>Vendor delivery and payment history in one place.</li>
+              <li>Daily records you can review when closing or reconciling.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="cta" id="contact">
+      <div class="wrap">
+        <div class="cta-box">
+          <div>
+            <h2>See if BentoPOS fits your business.</h2>
+            <p>Request a demo to walk through desktop and mobile setup, offline sales, and remote sync.</p>
+          </div>
+          <div>
+            <a class="btn btn-primary" href="mailto:hello@bentopos.app?subject=BentoPOS%20demo%20request">Request a demo</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <a class="brand" href="#top" aria-label="BentoPOS home">
+            <span class="brand-mark">B</span>
+            <span>BentoPOS</span>
+          </a>
+          <p>Point of sale for desktop and mobile. Offline-first, with remote sync when you’re connected.</p>
+        </div>
+        <div class="footer-col">
+          <h3>Product</h3>
+          <ul>
+            <li><a href="#capabilities">Capabilities</a></li>
+            <li><a href="#flow">How it works</a></li>
+            <li><a href="#details">Details</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h3>Get started</h3>
+          <ul>
+            <li><a href="#contact">Request a demo</a></li>
+            <li><a href="mailto:hello@bentopos.app?subject=BentoPOS%20demo%20request">Contact</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h3>For your business</h3>
+          <ul>
+            <li>Desktop &amp; mobile</li>
+            <li>Offline-first sales</li>
+            <li>Remote sync</li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>© 2026 BentoPOS</span>
+        <span>Desktop &amp; mobile point of sale</span>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

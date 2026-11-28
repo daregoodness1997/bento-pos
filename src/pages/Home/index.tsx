@@ -6,6 +6,7 @@ import { useForm } from 'react-hook-form';
 import { DashboardLayout } from 'layouts';
 import {
   AppInput,
+  CustomerForm,
   EmptyState,
   Field,
   FormActions,
@@ -19,8 +20,8 @@ import {
 } from 'components';
 import type { TableColumn } from 'components';
 import { useStore } from 'context';
-import { customerSchema, debtPaymentSchema } from 'schemas/forms';
-import type { CustomerValues, DebtPaymentValues } from 'schemas/forms';
+import { debtPaymentSchema } from 'schemas/forms';
+import type { DebtPaymentValues } from 'schemas/forms';
 import { dateKey } from 'store/seed';
 import type { PayMethod, SaleRecord } from 'types/store';
 import {
@@ -67,17 +68,12 @@ const statusBadgeClass = (status: SaleRecord['status']) => {
 };
 
 const Home = () => {
-  const { data, currentUser, can, addDebtPayment, addCustomer } = useStore();
+  const { data, currentUser, can, addDebtPayment } = useStore();
   const navigate = useNavigate();
   const today = dateKey();
 
   const [collectOpen, setCollectOpen] = useState(false);
   const [customerFormOpen, setCustomerFormOpen] = useState(false);
-
-  const customerForm = useForm<CustomerValues>({
-    resolver: zodResolver(customerSchema),
-    defaultValues: { name: '', phone: '' },
-  });
 
   const paymentForm = useForm<DebtPaymentValues>({
     resolver: zodResolver(debtPaymentSchema),
@@ -90,13 +86,6 @@ const Home = () => {
       date: today,
     },
   });
-
-  const {
-    handleSubmit: handleCustomerSubmit,
-    register: registerCustomer,
-    reset: resetCustomer,
-    formState: { errors: customerErrors },
-  } = customerForm;
 
   const {
     control: paymentControl,
@@ -308,16 +297,6 @@ const Home = () => {
     setCollectOpen(false);
   };
 
-  const handleAddCustomer = (values: CustomerValues) => {
-    if (!canManageCustomers) {
-      return;
-    }
-
-    addCustomer({ name: values.name.trim(), phone: values.phone.trim() });
-    resetCustomer({ name: '', phone: '' });
-    setCustomerFormOpen(false);
-  };
-
   return (
     <DashboardLayout>
       <PageHeader
@@ -391,33 +370,7 @@ const Home = () => {
             title="Customers who owe you"
           >
             {customerFormOpen && canManageCustomers && (
-              <form
-                className="form-card admin-form"
-                onSubmit={handleCustomerSubmit(handleAddCustomer)}
-              >
-                <div className="field-grid">
-                  <Field label="Name" error={customerErrors.name?.message}>
-                    <AppInput
-                      aria-label="Customer name"
-                      isRequired
-                      type="text"
-                      {...registerCustomer('name')}
-                    />
-                  </Field>
-                  <Field label="Phone" error={customerErrors.phone?.message}>
-                    <AppInput
-                      aria-label="Customer phone"
-                      type="tel"
-                      {...registerCustomer('phone')}
-                    />
-                  </Field>
-                </div>
-                <FormActions
-                  onSecondary={() => setCustomerFormOpen(false)}
-                  secondaryLabel="Cancel"
-                  submitLabel="Add customer"
-                />
-              </form>
+              <CustomerForm onDone={() => setCustomerFormOpen(false)} />
             )}
 
             {collectOpen && canCollect && (

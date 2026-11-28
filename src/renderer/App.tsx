@@ -22,7 +22,6 @@ import {
   Activity,
   Auth,
   Dashboard,
-  Forms,
   History,
   Home,
   OrderDetail,
@@ -130,14 +129,7 @@ const AppRoutes = () => {
             </Protected>
           }
         />
-        <Route
-          path="forms"
-          element={
-            <Protected permission="recordSale">
-              <Forms />
-            </Protected>
-          }
-        />
+        <Route path="forms" element={<Navigate to="/app" replace />} />
         <Route
           path="setup"
           element={

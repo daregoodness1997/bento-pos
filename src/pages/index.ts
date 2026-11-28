@@ -2,7 +2,6 @@ import Activity from './Activity';
 import Analytics from './Analytics';
 import Auth from './Auth';
 import Dashboard from './Dashboard';
-import Forms from './Forms';
 import History from './History';
 import Home from './Home';
 import OrderDetail from './OrderDetail';
@@ -19,7 +18,6 @@ export {
   Analytics,
   Auth,
   Dashboard,
-  Forms,
   History,
   Home,
   OrderDetail,

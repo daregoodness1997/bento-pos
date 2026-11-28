@@ -28,7 +28,12 @@ import type {
   Vendor,
   VendorPayment,
 } from 'types/store';
-import { createSeedData, DATA_VERSION, dateKey } from 'store/seed';
+import {
+  createSeedData,
+  DATA_VERSION,
+  dateKey,
+  normalizeDepartments,
+} from 'store/seed';
 
 export type Permission =
   | 'manageRoles'
@@ -117,6 +122,20 @@ interface AuditInput {
   summary: string;
 }
 
+const normalizeMoney = (value: number | undefined) => {
+  const amount = Number(value);
+  return Number.isFinite(amount)
+    ? Math.round(Math.max(0, amount) * 100) / 100
+    : 0;
+};
+
+const normalizeText = (value: string | undefined) => (value ?? '').trim();
+
+const normalizeSignedMoney = (value: number | undefined) => {
+  const amount = Number(value);
+  return Number.isFinite(amount) ? Math.round(amount * 100) / 100 : 0;
+};
+
 interface StoreValue {
   data: BentoData;
   currentUser: AppUser | null;
@@ -141,7 +160,7 @@ interface StoreValue {
     patch: Partial<Pick<Vendor, 'phone' | 'supplies' | 'termsDays'>>,
   ) => void;
   deleteVendor: (id: string) => void;
-  addCustomer: (input: Timeless<Customer>) => void;
+  addCustomer: (input: Timeless<Customer>) => string;
   updateCustomer: (id: string, patch: Partial<Customer>) => void;
   deleteCustomer: (id: string) => void;
   addDelivery: (input: WithStaff<Timeless<Delivery>>) => void;
@@ -266,6 +285,7 @@ const normalizeData = (value: unknown): BentoData | null => {
   const settings = {
     ...seed.settings,
     ...parsed.settings,
+    departments: normalizeDepartments(parsed.settings?.departments),
     setupComplete:
       typeof (parsed.settings as Partial<AppSettings> | undefined)
         ?.setupComplete === 'boolean'
@@ -441,10 +461,16 @@ export const StoreProvider = ({ children }: { children: React.ReactNode }) => {
   const updateSettings = useCallback(
     (patch: Partial<AppSettings>) => {
       require('manageSettings');
+      const normalizedPatch: Partial<AppSettings> = {
+        ...patch,
+        ...(patch.departments === undefined
+          ? {}
+          : { departments: normalizeDepartments(patch.departments) }),
+      };
       apply(
         (current) => ({
           ...current,
-          settings: { ...current.settings, ...patch },
+          settings: { ...current.settings, ...normalizedPatch },
         }),
         {
           action: 'setting',
@@ -536,6 +562,7 @@ export const StoreProvider = ({ children }: { children: React.ReactNode }) => {
   const addCustomer = useCallback(
     (input: Timeless<Customer>) => {
       require('manageCustomers');
+      const id = makeId('cust');
       apply(
         (current) => ({
           ...current,
@@ -543,7 +570,7 @@ export const StoreProvider = ({ children }: { children: React.ReactNode }) => {
             ...current.customers,
             {
               ...input,
-              id: makeId('cust'),
+              id,
               createdAt: new Date().toISOString(),
             },
           ],
@@ -554,6 +581,7 @@ export const StoreProvider = ({ children }: { children: React.ReactNode }) => {
           summary: `Added customer ${input.name}.`,
         },
       );
+      return id;
     },
     [apply, require],
   );
@@ -599,13 +627,26 @@ export const StoreProvider = ({ children }: { children: React.ReactNode }) => {
   const addDelivery = useCallback(
     (input: WithStaff<Timeless<Delivery>>) => {
       require('manageVendors');
+      const quantity = normalizeMoney(input.quantity);
+      const cost = normalizeMoney(input.cost);
+      const total = Math.round(quantity * cost * 100) / 100;
+      const amountPaid = Math.min(normalizeMoney(input.amountPaid), total);
+      const normalized = {
+        ...input,
+        item: normalizeText(input.item),
+        quantity,
+        cost,
+        amountPaid,
+        payByDate: input.payByDate || undefined,
+        invoice: normalizeText(input.invoice),
+      };
       apply(
         (current) => ({
           ...current,
           deliveries: [
             ...current.deliveries,
             {
-              ...input,
+              ...normalized,
               staffId: actorId(input.staffId),
               id: makeId('del'),
               createdAt: new Date().toISOString(),
@@ -615,7 +656,7 @@ export const StoreProvider = ({ children }: { children: React.ReactNode }) => {
         {
           action: 'create',
           entity: 'Delivery',
-          summary: `Recorded ${input.quantity} ${input.item} on invoice ${input.invoice || '—'}.`,
+          summary: `Recorded ${quantity} ${normalized.item} on invoice ${normalized.invoice || '—'}.`,
         },
       );
     },
@@ -659,7 +700,28 @@ export const StoreProvider = ({ children }: { children: React.ReactNode }) => {
   const updateDelivery = useCallback(
     (id: string, patch: Partial<Delivery>) => {
       require('manageVendors');
-      patchRecord<Delivery>('deliveries', id, patch);
+      const normalized: Partial<Delivery> = {
+        ...patch,
+        ...(patch.quantity === undefined
+          ? {}
+          : { quantity: normalizeMoney(patch.quantity) }),
+        ...(patch.cost === undefined
+          ? {}
+          : { cost: normalizeMoney(patch.cost) }),
+        ...(patch.amountPaid === undefined
+          ? {}
+          : { amountPaid: normalizeMoney(patch.amountPaid) }),
+        ...(patch.item === undefined
+          ? {}
+          : { item: normalizeText(patch.item) }),
+        ...(patch.invoice === undefined
+          ? {}
+          : { invoice: normalizeText(patch.invoice) }),
+        ...(patch.payByDate === undefined
+          ? {}
+          : { payByDate: patch.payByDate || undefined }),
+      };
+      patchRecord<Delivery>('deliveries', id, normalized);
       apply((current) => ({
         ...current,
         auditEvents: [
@@ -851,6 +913,9 @@ export const StoreProvider = ({ children }: { children: React.ReactNode }) => {
   const recordSale = useCallback(
     (input: SaleInput) => {
       require('recordSale');
+      if (input.tender === 'Credit' && !input.customerId) {
+        throw new Error('Select a customer for credit sales');
+      }
       const orderLines = snapshotLines(input.lines, data.menu, data.inventory);
       const totals = totalsFor(orderLines, data.settings);
       const saleNumbers = data.sales
@@ -873,7 +938,12 @@ export const StoreProvider = ({ children }: { children: React.ReactNode }) => {
         lines: orderLines,
         ...totals,
         amountPaid:
-          input.tender === 'Credit' ? 0 : input.amountPaid ?? totals.total,
+          input.tender === 'Credit'
+            ? 0
+            : Math.min(
+                normalizeMoney(input.amountPaid ?? totals.total),
+                totals.total,
+              ),
       };
 
       apply((current) => ({ ...current, sales: [record, ...current.sales] }), {
@@ -964,13 +1034,29 @@ export const StoreProvider = ({ children }: { children: React.ReactNode }) => {
   const addDebtPayment = useCallback(
     (input: WithStaff<Timeless<DebtPayment>>) => {
       require('collectDebt');
+      const sale = data.sales.find((entry) => entry.id === input.saleId);
+      const alreadyPaid = data.debtPayments
+        .filter((payment) => payment.saleId === input.saleId)
+        .reduce((sum, payment) => sum + payment.amount, 0);
+      const outstanding = sale
+        ? Math.max(0, sale.total - alreadyPaid)
+        : Number.POSITIVE_INFINITY;
+      const amount = Math.min(normalizeMoney(input.amount), outstanding);
+      if (amount <= 0) {
+        return;
+      }
+      const normalized = {
+        ...input,
+        amount,
+        reference: normalizeText(input.reference),
+      };
       apply(
         (current) => ({
           ...current,
           debtPayments: [
             ...current.debtPayments,
             {
-              ...input,
+              ...normalized,
               staffId: actorId(input.staffId),
               id: makeId('dpay'),
               createdAt: new Date().toISOString(),
@@ -980,23 +1066,27 @@ export const StoreProvider = ({ children }: { children: React.ReactNode }) => {
         {
           action: 'create',
           entity: 'Debt payment',
-          summary: `Collected ${input.amount} from customer ${input.customerId}.`,
+          summary: `Collected ${amount} from customer ${input.customerId}.`,
         },
       );
     },
-    [actorId, apply, require],
+    [actorId, apply, data.debtPayments, data.sales, require],
   );
 
   const addExpense = useCallback(
     (input: WithStaff<Timeless<Expense>>) => {
       require('manageExpenses');
+      const amount = normalizeMoney(input.amount);
+      const category = normalizeText(input.category);
+      const description = normalizeText(input.description);
+      const normalized = { ...input, amount, category, description };
       apply(
         (current) => ({
           ...current,
           expenses: [
             ...current.expenses,
             {
-              ...input,
+              ...normalized,
               staffId: actorId(input.staffId),
               id: makeId('exp'),
               createdAt: new Date().toISOString(),
@@ -1006,7 +1096,7 @@ export const StoreProvider = ({ children }: { children: React.ReactNode }) => {
         {
           action: 'create',
           entity: 'Expense',
-          summary: `Recorded ${input.amount} expense for ${input.category}.`,
+          summary: `Recorded ${amount} expense for ${category}.`,
         },
       );
     },
@@ -1068,13 +1158,21 @@ export const StoreProvider = ({ children }: { children: React.ReactNode }) => {
   const addDayClose = useCallback(
     (input: WithStaff<Timeless<DayClose>>) => {
       require('dayClose');
+      const countedCash = normalizeMoney(input.countedCash);
+      const difference = normalizeSignedMoney(input.difference);
+      const normalized = {
+        ...input,
+        countedCash,
+        difference,
+        note: normalizeText(input.note),
+      };
       apply(
         (current) => ({
           ...current,
           dayCloses: [
             ...current.dayCloses,
             {
-              ...input,
+              ...normalized,
               staffId: actorId(input.staffId),
               id: makeId('close'),
               createdAt: new Date().toISOString(),
@@ -1084,7 +1182,7 @@ export const StoreProvider = ({ children }: { children: React.ReactNode }) => {
         {
           action: 'create',
           entity: 'Day close',
-          summary: `Closed the day with ${input.difference} cash difference.`,
+          summary: `Closed the day with ${difference} cash difference.`,
         },
       );
     },

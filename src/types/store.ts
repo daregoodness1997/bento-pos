@@ -4,7 +4,7 @@ export type Tender = 'Cash' | 'Transfer' | 'POS' | 'Credit';
 
 export type PayMethod = Exclude<Tender, 'Credit'>;
 
-export type Department = 'Restaurant' | 'Bar' | 'Snooker' | 'Viewing';
+export type Department = string;
 
 export type OrderType = 'Dine in' | 'Takeaway' | 'Delivery';
 
@@ -206,6 +206,7 @@ export interface AuditEvent {
 }
 
 export interface AppSettings {
+  departments: Department[];
   storeName: string;
   terminalId: string;
   receiptFooter: string;

@@ -12,6 +12,7 @@ import { buildCsv } from 'utils/exportCsv';
 const baseData = (): BentoData => ({
   version: 1,
   settings: {
+    departments: ['Restaurant', 'Bar', 'Snooker', 'Viewing'],
     storeName: 'Test',
     terminalId: 'T1',
     receiptFooter: '',

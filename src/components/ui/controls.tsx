@@ -38,12 +38,11 @@ const selectClassNames = {
 
 const dateClassNames = {
   ...inputClassNames,
-  selectorButton: 'text-default-500 hover:text-primary',
-  selectorIcon: 'text-default-500',
-  segment: 'text-[13px]',
-  calendar: 'bg-content1',
-  popoverContent:
-    'rounded-2xl border border-default-200 bg-content1 p-2 shadow-2xl',
+  inputWrapper: `${inputClassNames.inputWrapper} group-data-[open=true]:border-primary`,
+  selectorButton: 'date-trigger-button',
+  selectorIcon: 'date-trigger-icon',
+  segment: 'date-segment',
+  popoverContent: 'date-popover',
 };
 
 const textareaClassNames = {

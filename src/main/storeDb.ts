@@ -3,9 +3,13 @@ import path from 'path';
 import Database from 'better-sqlite3';
 import { app } from 'electron';
 
-import type { BentoData } from 'types/store';
+import type { AppSettings, BentoData } from 'types/store';
 
-import { DATA_VERSION } from '../store/seed';
+import {
+  DATA_VERSION,
+  DEFAULT_SETTINGS,
+  normalizeDepartments,
+} from '../store/seed';
 
 type CollectionKey = {
   [Key in keyof BentoData]: BentoData[Key] extends unknown[] ? Key : never;
@@ -89,9 +93,21 @@ export const loadSnapshot = (): BentoData | null => {
     return null;
   }
 
+  const storedSettings = JSON.parse(state.settings) as Partial<AppSettings>;
+  const settings: AppSettings = {
+    ...DEFAULT_SETTINGS,
+    ...storedSettings,
+    departments: normalizeDepartments(storedSettings.departments),
+  };
+  if (JSON.stringify(settings) !== state.settings) {
+    db.prepare('UPDATE app_state SET settings = ? WHERE id = 1').run(
+      JSON.stringify(settings),
+    );
+  }
+
   const snapshot: Record<string, unknown> = {
     version: state.version,
-    settings: JSON.parse(state.settings),
+    settings,
     sessionUserId: state.sessionUserId ?? null,
     locked: Boolean(state.locked),
   };

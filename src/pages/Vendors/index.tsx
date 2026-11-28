@@ -5,6 +5,7 @@ import { useForm } from 'react-hook-form';
 import { DashboardLayout } from 'layouts';
 import {
   AppInput,
+  DeliveryFields,
   EmptyState,
   Field,
   FormActions,
@@ -129,8 +130,21 @@ const Vendors = () => {
   });
 
   const { errors: vendorErrors } = vendorForm.formState;
-  const { errors: deliveryErrors } = deliveryForm.formState;
   const { errors: paymentErrors } = paymentForm.formState;
+  const [deliveryQuantity, deliveryCost, deliveryPaid] = deliveryForm.watch([
+    'quantity',
+    'cost',
+    'amountPaid',
+  ]);
+  const deliveryTotal = roundMoney(
+    (Number(deliveryQuantity) || 0) * (Number(deliveryCost) || 0),
+  );
+  const deliveryBalance = roundMoney(
+    Math.max(
+      0,
+      deliveryTotal - Math.min(deliveryTotal, Number(deliveryPaid) || 0),
+    ),
+  );
 
   const [selectedVendorId, setSelectedVendorId] = useState<string | null>(null);
   const [vendorFormOpen, setVendorFormOpen] = useState(false);
@@ -918,119 +932,19 @@ const Vendors = () => {
                 title={editingDeliveryId ? 'Edit delivery' : 'Record delivery'}
                 variant="overlay"
               >
-                <form
-                  className="admin-form"
-                  onSubmit={deliveryForm.handleSubmit(handleDeliverySubmit)}
-                >
-                  <div className="field-grid">
-                    <Field
-                      error={deliveryErrors.vendorId?.message}
-                      label="Vendor"
-                    >
-                      <FormSelect
-                        control={deliveryForm.control}
-                        isRequired
-                        label="Delivery vendor"
-                        name="vendorId"
-                        options={vendorOptions}
-                      />
-                    </Field>
-                    <Field
-                      error={deliveryErrors.date?.message}
-                      label="Delivery date"
-                    >
-                      <FormDatePicker
-                        control={deliveryForm.control}
-                        isRequired
-                        label="Delivery date"
-                        name="date"
-                      />
-                    </Field>
-                    <Field error={deliveryErrors.item?.message} label="Item">
-                      <AppInput
-                        aria-label="Delivery item"
-                        isRequired
-                        type="text"
-                        {...deliveryForm.register('item')}
-                      />
-                    </Field>
-                    <Field label="Linked inventory item">
-                      <FormSelect
-                        control={deliveryForm.control}
-                        label="Linked inventory item"
-                        name="inventoryItemId"
-                        options={[
-                          { key: '', label: 'Not linked' },
-                          ...inventoryOptions,
-                        ]}
-                        placeholder="Not linked"
-                      />
-                    </Field>
-                    <Field
-                      error={deliveryErrors.quantity?.message}
-                      label="Quantity"
-                    >
-                      <AppInput
-                        aria-label="Delivery quantity"
-                        isRequired
-                        min="0.01"
-                        step="any"
-                        type="number"
-                        {...deliveryForm.register('quantity')}
-                      />
-                    </Field>
-                    <Field
-                      error={deliveryErrors.cost?.message}
-                      label="Cost per unit"
-                    >
-                      <AppInput
-                        aria-label="Delivery cost per unit"
-                        isRequired
-                        min="0.01"
-                        step="0.01"
-                        type="number"
-                        {...deliveryForm.register('cost')}
-                      />
-                    </Field>
-                    <Field
-                      error={deliveryErrors.amountPaid?.message}
-                      label="Amount paid now"
-                      hint="Leave as 0 if unpaid."
-                    >
-                      <AppInput
-                        aria-label="Amount paid on delivery"
-                        min="0"
-                        step="0.01"
-                        type="number"
-                        {...deliveryForm.register('amountPaid')}
-                      />
-                    </Field>
-                    <Field
-                      error={deliveryErrors.payByDate?.message}
-                      label="Pay-by date"
-                    >
-                      <FormDatePicker
-                        control={deliveryForm.control}
-                        label="Delivery pay-by date"
-                        name="payByDate"
-                      />
-                    </Field>
-                    <Field label="Invoice">
-                      <AppInput
-                        aria-label="Delivery invoice"
-                        type="text"
-                        {...deliveryForm.register('invoice')}
-                      />
-                    </Field>
-                  </div>
-                  <FormActions
-                    submitLabel={
-                      editingDeliveryId ? 'Save delivery' : 'Record delivery'
-                    }
-                    secondaryLabel="Cancel"
-                    onSecondary={resetDeliveryForm}
-                  />
-                </form>
+                <DeliveryFields
+                  balance={deliveryBalance}
+                  form={deliveryForm}
+                  inventoryOptional
+                  inventoryOptions={inventoryOptions}
+                  onCancel={resetDeliveryForm}
+                  onSubmit={handleDeliverySubmit}
+                  submitLabel={
+                    editingDeliveryId ? 'Save delivery' : 'Record delivery'
+                  }
+                  total={deliveryTotal}
+                  vendorOptions={vendorOptions}
+                />
               </SidePanel>
             )}
 

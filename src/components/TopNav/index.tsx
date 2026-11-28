@@ -10,7 +10,6 @@ const TITLES: Record<string, string> = {
   '/app/vendors': 'Vendors',
   '/app/history': 'History',
   '/app/reports': 'Reports',
-  '/app/forms': 'Add records',
   '/app/setup': 'Setup',
   '/app/activity': 'Activity log',
   '/app/sales': 'Orders',

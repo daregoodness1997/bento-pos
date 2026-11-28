@@ -43,12 +43,6 @@ const SideMenu = () => {
       show: can('viewReports'),
     },
     {
-      name: 'Add records',
-      path: '/app/forms',
-      icon: <ResturantIcon />,
-      show: can('recordSale') && user?.role !== 'Auditor',
-    },
-    {
       name: 'Setup',
       path: '/app/setup',
       icon: <SettingsIcon />,

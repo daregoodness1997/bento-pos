@@ -2,6 +2,7 @@ import React, {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useState,
 } from 'react';
@@ -63,13 +64,22 @@ export const OrderProvider = ({ children }: Props) => {
   const { data, recordSale, can } = useStore();
   const [lines, setLines] = useState<CartLine[]>([]);
   const [lastOrder, setLastOrder] = useState<SaleRecord | null>(null);
-  const [department, setDepartment] = useState<Department>('Restaurant');
+  const [department, setDepartment] = useState<Department>(
+    data.settings.departments[0] ?? '',
+  );
   const [orderType, setOrderTypeState] = useState<OrderType>('Dine in');
   const [tender, setTenderState] = useState<Tender>('Cash');
   const [customerId, setCustomer] = useState('');
   const [placed, setPlaced] = useState(false);
 
   const levels = useMemo(() => stockLevels(data), [data]);
+
+  useEffect(() => {
+    const [firstDepartment] = data.settings.departments;
+    if (firstDepartment && !data.settings.departments.includes(department)) {
+      setDepartment(firstDepartment);
+    }
+  }, [data.settings.departments, department]);
 
   const portionsFor = useCallback(
     (item: MenuItem) => availablePortions(item, levels),

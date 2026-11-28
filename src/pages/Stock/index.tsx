@@ -6,6 +6,7 @@ import { DashboardLayout } from 'layouts';
 import {
   AppCheckbox,
   AppInput,
+  DeliveryFields,
   EmptyState,
   Field,
   FormActions,
@@ -33,7 +34,6 @@ import {
 import { dateKey } from 'store/seed';
 import type {
   Delivery,
-  Department,
   InventoryItem,
   LossRecord,
   StockCount,
@@ -48,15 +48,6 @@ import {
   vendorBalance,
 } from 'utils/finance';
 
-const DEPARTMENTS: Department[] = ['Restaurant', 'Bar', 'Snooker', 'Viewing'];
-const DEPARTMENT_TABS: { id: string; label: string }[] = [
-  { id: 'All', label: 'All' },
-  ...DEPARTMENTS.map((name) => ({ id: name, label: name })),
-];
-const DEPARTMENT_OPTIONS = DEPARTMENTS.map((name) => ({
-  key: name,
-  label: name,
-}));
 const LOSS_TYPE_OPTIONS = [
   { key: 'Loss', label: 'Loss' },
   { key: 'Gain', label: 'Gain' },
@@ -90,6 +81,7 @@ const Stock = () => {
   const canManageInventory = can('manageInventory');
   const canManageVendors = can('manageVendors');
   const readOnly = !canManageInventory && !canManageVendors;
+  const defaultDepartment = data.settings.departments[0] ?? '';
 
   const [query, setQuery] = useState('');
   const [department, setDepartment] = useState('All');
@@ -133,7 +125,7 @@ const Stock = () => {
     resolver: zodResolver(inventoryItemSchema),
     defaultValues: {
       name: '',
-      category: 'Restaurant',
+      category: defaultDepartment,
       unit: '',
       openingStock: '0',
       cost: '0',
@@ -182,6 +174,15 @@ const Stock = () => {
     countPreviousRef.current = previous;
     countForm.setValue('counted', String(previous));
   }, [countForm, levels, watchedCountItemId]);
+
+  const departmentTabs = [
+    { id: 'All', label: 'All' },
+    ...data.settings.departments.map((name) => ({ id: name, label: name })),
+  ];
+  const departmentOptions = data.settings.departments.map((name) => ({
+    key: name,
+    label: name,
+  }));
 
   const vendorOptions = [
     { key: '', label: 'Select vendor' },
@@ -380,7 +381,7 @@ const Stock = () => {
   const startItem = (item?: InventoryItem) => {
     itemForm.reset({
       name: item?.name ?? '',
-      category: item?.category ?? 'Restaurant',
+      category: item?.category ?? defaultDepartment,
       unit: item?.unit ?? '',
       openingStock: String(item?.openingStock ?? 0),
       cost: String(item?.cost ?? 0),
@@ -588,7 +589,6 @@ const Stock = () => {
   };
 
   const { errors: itemErrors } = itemForm.formState;
-  const { errors: deliveryErrors } = deliveryForm.formState;
   const { errors: countErrors } = countForm.formState;
   const { errors: lossErrors } = lossForm.formState;
 
@@ -619,7 +619,7 @@ const Stock = () => {
                   control={itemForm.control}
                   label="Category"
                   name="category"
-                  options={DEPARTMENT_OPTIONS}
+                  options={departmentOptions}
                 />
               </Field>
               <Field error={itemErrors.unit?.message} label="Unit">
@@ -694,110 +694,16 @@ const Stock = () => {
           subtitle="Unpaid amounts are added to the vendor balance."
           title={editingId ? 'Edit delivery' : 'Record delivery'}
         >
-          <form
-            className="admin-form"
-            onSubmit={deliveryForm.handleSubmit(submitDelivery)}
-          >
-            <div className="field-grid">
-              <Field error={deliveryErrors.vendorId?.message} label="Vendor">
-                <FormSelect
-                  control={deliveryForm.control}
-                  isRequired
-                  label="Vendor"
-                  name="vendorId"
-                  options={vendorOptions}
-                  placeholder="Select vendor"
-                />
-              </Field>
-              <Field
-                error={deliveryErrors.item?.message}
-                label="Inventory item"
-              >
-                <FormSelect
-                  control={deliveryForm.control}
-                  isRequired
-                  label="Inventory item"
-                  name="inventoryItemId"
-                  options={inventoryOptions}
-                  placeholder="Select item"
-                />
-              </Field>
-              <Field error={deliveryErrors.date?.message} label="Date">
-                <FormDatePicker
-                  control={deliveryForm.control}
-                  label="Date"
-                  name="date"
-                />
-              </Field>
-              <Field error={deliveryErrors.quantity?.message} label="Quantity">
-                <AppInput
-                  aria-label="Quantity"
-                  isRequired
-                  min="0.01"
-                  step="0.01"
-                  type="number"
-                  {...deliveryForm.register('quantity')}
-                />
-              </Field>
-              <Field error={deliveryErrors.cost?.message} label="Unit cost">
-                <AppInput
-                  aria-label="Unit cost"
-                  isRequired
-                  min="0"
-                  step="0.01"
-                  type="number"
-                  {...deliveryForm.register('cost')}
-                />
-              </Field>
-              <Field
-                error={deliveryErrors.amountPaid?.message}
-                hint="Enter 0 to put the full total on the vendor's account."
-                label="Amount paid now"
-              >
-                <AppInput
-                  aria-label="Amount paid now"
-                  isRequired
-                  min="0"
-                  step="0.01"
-                  type="number"
-                  {...deliveryForm.register('amountPaid')}
-                />
-              </Field>
-              <Field
-                error={deliveryErrors.payByDate?.message}
-                hint="Optional"
-                label="Pay-by date"
-              >
-                <FormDatePicker
-                  control={deliveryForm.control}
-                  label="Pay-by date"
-                  name="payByDate"
-                />
-              </Field>
-              <Field error={deliveryErrors.invoice?.message} label="Invoice">
-                <AppInput
-                  aria-label="Invoice"
-                  type="text"
-                  {...deliveryForm.register('invoice')}
-                />
-              </Field>
-            </div>
-            <div className="metric-row">
-              <span>Delivery total</span>
-              <strong className="tabular">{formatNaira(deliveryTotal)}</strong>
-            </div>
-            <div className="metric-row">
-              <span>Added to vendor balance</span>
-              <strong className="tabular">
-                {formatNaira(deliveryBalance)}
-              </strong>
-            </div>
-            <FormActions
-              onSecondary={clearForm}
-              secondaryLabel="Cancel"
-              submitLabel={editingId ? 'Update delivery' : 'Add delivery'}
-            />
-          </form>
+          <DeliveryFields
+            balance={deliveryBalance}
+            form={deliveryForm}
+            inventoryOptions={inventoryOptions}
+            onCancel={clearForm}
+            onSubmit={submitDelivery}
+            submitLabel={editingId ? 'Update delivery' : 'Add delivery'}
+            total={deliveryTotal}
+            vendorOptions={vendorOptions}
+          />
         </SidePanel>
       );
     }
@@ -999,6 +905,17 @@ const Stock = () => {
       </StatGrid>
 
       <Panel
+        actions={
+          canManageInventory ? (
+            <button
+              className="text-button"
+              onClick={() => startItem()}
+              type="button"
+            >
+              New item
+            </button>
+          ) : undefined
+        }
         title="Inventory"
         subtitle="Search, filter and act on every tracked item."
       >
@@ -1026,7 +943,7 @@ const Stock = () => {
         <Tabs
           label="Department"
           onChange={setDepartment}
-          tabs={DEPARTMENT_TABS}
+          tabs={departmentTabs}
           value={department}
         />
 
@@ -1221,6 +1138,19 @@ const Stock = () => {
       </Panel>
 
       <Panel
+        actions={
+          canManageVendors &&
+          data.vendors.length > 0 &&
+          data.inventory.length > 0 ? (
+            <button
+              className="text-button"
+              onClick={() => startDelivery()}
+              type="button"
+            >
+              New delivery
+            </button>
+          ) : undefined
+        }
         title="Deliveries"
         subtitle="Every purchase recorded against a vendor."
       >
@@ -1304,6 +1234,17 @@ const Stock = () => {
       </Panel>
 
       <Panel
+        actions={
+          canManageInventory && data.inventory.length > 0 ? (
+            <button
+              className="text-button"
+              onClick={() => startCount()}
+              type="button"
+            >
+              New count
+            </button>
+          ) : undefined
+        }
         title="Stock counts"
         subtitle="Physical counts and their adjustments."
       >
@@ -1378,6 +1319,17 @@ const Stock = () => {
       </Panel>
 
       <Panel
+        actions={
+          canManageInventory && data.inventory.length > 0 ? (
+            <button
+              className="text-button"
+              onClick={() => startLoss()}
+              type="button"
+            >
+              New movement
+            </button>
+          ) : undefined
+        }
         title="Losses and gains"
         subtitle="Stock movements outside sales and purchases."
       >

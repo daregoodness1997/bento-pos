@@ -1,4 +1,4 @@
-import React, { memo } from 'react';
+import React, { memo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { useConfirm, useOrder, useStore } from 'context';
@@ -9,10 +9,12 @@ import {
   CardIcon,
   CashIcon,
   CheckIcon,
+  CustomerForm,
   MinusIcon,
   PlusIcon,
   PrintActions,
   ReceiptIcon,
+  SidePanel,
   TrashIcon,
 } from 'components';
 
@@ -45,9 +47,10 @@ const CartSection = () => {
     placeOrder,
     startNewOrder,
   } = useOrder();
-  const { data } = useStore();
+  const { can, data } = useStore();
   const confirmAction = useConfirm();
   const navigate = useNavigate();
+  const [customerPanelOpen, setCustomerPanelOpen] = useState(false);
 
   const stockBlocked = lines.length > 0 && !canPlaceOrder;
 
@@ -224,19 +227,30 @@ const CartSection = () => {
             {tender === 'Credit' && data.settings.creditEnabled && (
               <div className="admin-field ticket-credit">
                 <span>Customer</span>
-                <AppSelect
-                  aria-label="Customer"
-                  options={[
-                    { key: '', label: 'Select customer' },
-                    ...data.customers.map((customer) => ({
-                      key: customer.id,
-                      label: customer.name,
-                    })),
-                  ]}
-                  placeholder="Select customer"
-                  value={customerId}
-                  onValueChange={setCustomer}
-                />
+                <div className="ticket-credit__row">
+                  <AppSelect
+                    aria-label="Customer"
+                    options={[
+                      { key: '', label: 'Select customer' },
+                      ...data.customers.map((customer) => ({
+                        key: customer.id,
+                        label: customer.name,
+                      })),
+                    ]}
+                    placeholder="Select customer"
+                    value={customerId}
+                    onValueChange={setCustomer}
+                  />
+                  {can('manageCustomers') && (
+                    <button
+                      className="text-button"
+                      onClick={() => setCustomerPanelOpen(true)}
+                      type="button"
+                    >
+                      New
+                    </button>
+                  )}
+                </div>
               </div>
             )}
 
@@ -250,6 +264,21 @@ const CartSection = () => {
             </button>
           </div>
         </>
+      )}
+
+      {customerPanelOpen && (
+        <SidePanel
+          label="New customer"
+          onClose={() => setCustomerPanelOpen(false)}
+          subtitle="Add a customer without leaving this ticket."
+          title="Add customer"
+          variant="overlay"
+        >
+          <CustomerForm
+            onCreated={(id) => setCustomer(id)}
+            onDone={() => setCustomerPanelOpen(false)}
+          />
+        </SidePanel>
       )}
     </aside>
   );

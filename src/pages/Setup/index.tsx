@@ -1,16 +1,18 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useFieldArray, useForm } from 'react-hook-form';
+import { useForm } from 'react-hook-form';
 import { useNavigate } from 'react-router-dom';
 
 import { DashboardLayout } from 'layouts';
 import {
+  AppCheckbox,
   AppInput,
   AppSelect,
   EmptyState,
   Field,
   FormActions,
   FormSelect,
+  MenuItemPanel,
   PageHeader,
   Panel,
   RecordTable,
@@ -21,25 +23,21 @@ import type { TableColumn } from 'components';
 import { useConfirm, useStore } from 'context';
 import {
   inventoryItemSchema,
-  menuItemSchema,
   openingBalancesSchema,
   userSchema,
 } from 'schemas/forms';
 import type {
   InventoryItemValues,
-  MenuItemValues,
   OpeningBalancesValues,
   UserValues,
 } from 'schemas/forms';
-import { DEFAULT_SETTINGS, dateKey } from 'store/seed';
+import { DEFAULT_DEPARTMENTS, DEFAULT_SETTINGS, dateKey } from 'store/seed';
 import type {
   AppSettings,
   AppUser,
   Department,
   InventoryItem,
   MenuItem,
-  MenuTone,
-  RecipeLine,
   Role,
   SaleRecord,
   Vendor,
@@ -49,6 +47,7 @@ import { formatNaira } from 'utils/format';
 const TABS = [
   { id: 'overview', label: 'Overview' },
   { id: 'balances', label: 'Opening balances' },
+  { id: 'departments', label: 'Departments' },
   { id: 'inventory', label: 'Inventory' },
   { id: 'menu', label: 'Menu & prices' },
   { id: 'people', label: 'People & roles' },
@@ -63,11 +62,6 @@ interface Props {
   embedded?: boolean;
 }
 
-const DEPARTMENTS: Department[] = ['Restaurant', 'Bar', 'Snooker', 'Viewing'];
-const DEPARTMENT_OPTIONS = DEPARTMENTS.map((department) => ({
-  key: department,
-  label: department,
-}));
 const ROLES: Role[] = ['Owner', 'Manager', 'Cashier', 'Auditor'];
 const ROLE_OPTIONS = ROLES.map((role) => ({ key: role, label: role }));
 const DEFAULT_PASSWORD = 'change-me';
@@ -116,23 +110,14 @@ const balanceFormFromSettings = (
   openingVendorDebts: String(settings.openingVendorDebts),
 });
 
-const emptyInventoryDraft = (): InventoryItemValues => ({
+const emptyInventoryDraft = (department: Department): InventoryItemValues => ({
   name: '',
-  category: 'Restaurant',
+  category: department,
   unit: '',
   openingStock: '',
   cost: '',
   reorderLevel: '',
   targetLevel: '',
-});
-
-const emptyMenuDraft = (): MenuItemValues => ({
-  name: '',
-  category: 'Restaurant',
-  price: '',
-  prepTime: '',
-  badge: '',
-  recipe: [{ itemId: '', quantity: '' }],
 });
 
 const emptyUserDraft = (): UserValues => ({
@@ -153,8 +138,6 @@ const Setup = ({ embedded = false }: Props) => {
     addInventoryItem,
     updateInventoryItem,
     deleteInventoryItem,
-    addMenuItem,
-    updateMenuItem,
     deleteMenuItem,
     addUser,
     updateUser,
@@ -171,9 +154,17 @@ const Setup = ({ embedded = false }: Props) => {
   const [editingInventoryId, setEditingInventoryId] = useState<string | null>(
     null,
   );
-  const [editingMenuId, setEditingMenuId] = useState<string | null>(null);
-  const [menuTone, setMenuTone] = useState<MenuTone>('signal');
+  const [editingMenu, setEditingMenu] = useState<MenuItem | null>(null);
+  const [departmentDraft, setDepartmentDraft] = useState<Department[]>(
+    data.settings.departments,
+  );
+  const [customDepartment, setCustomDepartment] = useState('');
   const [userMessage, setUserMessage] = useState('');
+  const defaultDepartment = data.settings.departments[0] ?? '';
+  const departmentOptions = data.settings.departments.map((department) => ({
+    key: department,
+    label: department,
+  }));
 
   const balanceForm = useForm<OpeningBalancesValues>({
     resolver: zodResolver(openingBalancesSchema),
@@ -181,23 +172,11 @@ const Setup = ({ embedded = false }: Props) => {
   });
   const inventoryForm = useForm<InventoryItemValues>({
     resolver: zodResolver(inventoryItemSchema),
-    defaultValues: emptyInventoryDraft(),
-  });
-  const menuForm = useForm<MenuItemValues>({
-    resolver: zodResolver(menuItemSchema),
-    defaultValues: emptyMenuDraft(),
+    defaultValues: emptyInventoryDraft(defaultDepartment),
   });
   const userForm = useForm<UserValues>({
     resolver: zodResolver(userSchema),
     defaultValues: emptyUserDraft(),
-  });
-  const {
-    fields: recipeFields,
-    append,
-    remove,
-  } = useFieldArray({
-    control: menuForm.control,
-    name: 'recipe',
   });
 
   const canManageSettings = can('manageSettings');
@@ -207,6 +186,10 @@ const Setup = ({ embedded = false }: Props) => {
   useEffect(() => {
     balanceForm.reset(balanceFormFromSettings(data.settings));
   }, [balanceForm, data.settings]);
+
+  useEffect(() => {
+    setDepartmentDraft(data.settings.departments);
+  }, [data.settings.departments]);
 
   const checklist = useMemo<ChecklistItem[]>(() => {
     const storeName = data.settings.storeName.trim();
@@ -238,6 +221,13 @@ const Setup = ({ embedded = false }: Props) => {
         detail: `Cash ${formatNaira(data.settings.openingCash)} · Bank ${formatNaira(data.settings.openingBank)}`,
         done: balancesEntered,
         tab: 'balances',
+      },
+      {
+        id: 'departments',
+        label: 'Departments selected',
+        detail: `${data.settings.departments.length} department(s) available`,
+        done: data.settings.departments.length > 0,
+        tab: 'departments',
       },
       {
         id: 'inventory',
@@ -291,16 +281,45 @@ const Setup = ({ embedded = false }: Props) => {
     });
   };
 
+  const toggleDefaultDepartment = (department: Department) => {
+    setDepartmentDraft((current) =>
+      current.includes(department)
+        ? current.filter((entry) => entry !== department)
+        : [...current, department],
+    );
+  };
+
+  const addCustomDepartment = () => {
+    const name = customDepartment.trim();
+    if (
+      !name ||
+      departmentDraft.some(
+        (entry) => entry.toLowerCase() === name.toLowerCase(),
+      )
+    ) {
+      return;
+    }
+    setDepartmentDraft((current) => [...current, name]);
+    setCustomDepartment('');
+  };
+
+  const saveDepartments = () => {
+    if (!canManageSettings || departmentDraft.length === 0) {
+      return;
+    }
+    updateSettings({ departments: departmentDraft });
+  };
+
   const resetInventoryDraft = () => {
     setEditingInventoryId(null);
     setInventoryPanelOpen(false);
-    inventoryForm.reset(emptyInventoryDraft());
+    inventoryForm.reset(emptyInventoryDraft(defaultDepartment));
   };
 
   const openInventoryCreate = () => {
     if (!canManageInventory) return;
     setEditingInventoryId(null);
-    inventoryForm.reset(emptyInventoryDraft());
+    inventoryForm.reset(emptyInventoryDraft(defaultDepartment));
     setInventoryPanelOpen(true);
   };
 
@@ -342,18 +361,14 @@ const Setup = ({ embedded = false }: Props) => {
     resetInventoryDraft();
   };
 
-  const resetMenuDraft = () => {
-    setEditingMenuId(null);
-    setMenuTone('signal');
+  const closeMenuPanel = () => {
+    setEditingMenu(null);
     setMenuPanelOpen(false);
-    menuForm.reset(emptyMenuDraft());
   };
 
   const openMenuCreate = () => {
     if (!canManageInventory) return;
-    setEditingMenuId(null);
-    setMenuTone('signal');
-    menuForm.reset(emptyMenuDraft());
+    setEditingMenu(null);
     setMenuPanelOpen(true);
   };
 
@@ -361,58 +376,8 @@ const Setup = ({ embedded = false }: Props) => {
     if (!canManageInventory) {
       return;
     }
-    setEditingMenuId(item.id);
-    setMenuTone(item.tone);
-    menuForm.reset({
-      name: item.name,
-      category: item.category,
-      price: String(item.price),
-      prepTime: String(item.prepTime),
-      badge: item.badge ?? '',
-      recipe: item.recipe.slice(0, 3).map((line) => ({
-        itemId: line.itemId,
-        quantity: String(line.quantity),
-      })),
-    });
+    setEditingMenu(item);
     setMenuPanelOpen(true);
-  };
-
-  const addRecipeLine = () => {
-    if (recipeFields.length < 3) {
-      append({ itemId: '', quantity: '' });
-    }
-  };
-
-  const removeRecipeLine = (index: number) => {
-    remove(index);
-  };
-
-  const handleMenuSubmit = (values: MenuItemValues) => {
-    if (!canManageInventory) {
-      return;
-    }
-    const recipe: RecipeLine[] = values.recipe
-      .filter((line) => line.itemId.trim() && Number(line.quantity) > 0)
-      .slice(0, 3)
-      .map((line) => ({
-        itemId: line.itemId,
-        quantity: toAmount(line.quantity),
-      }));
-    const input = {
-      name: values.name.trim(),
-      category: values.category,
-      price: toAmount(values.price),
-      prepTime: toAmount(values.prepTime),
-      badge: values.badge.trim() || undefined,
-      tone: menuTone,
-      recipe,
-    };
-    if (editingMenuId) {
-      updateMenuItem(editingMenuId, input);
-    } else {
-      addMenuItem(input);
-    }
-    resetMenuDraft();
   };
 
   const handleRoleChange = async (id: string, role: Role) => {
@@ -898,6 +863,112 @@ const Setup = ({ embedded = false }: Props) => {
             </Panel>
           )}
 
+          {activeTab === 'departments' && (
+            <Panel
+              subtitle="Choose the sections your register uses for menu, stock, and sales."
+              title="Departments"
+            >
+              {canManageSettings ? (
+                <form
+                  className="admin-form"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    saveDepartments();
+                  }}
+                >
+                  <div className="form-card">
+                    <div className="admin-toolbar">
+                      <div>
+                        <h3 className="panel-title">Default departments</h3>
+                        <p className="admin-note">
+                          Select any built-in departments to use.
+                        </p>
+                      </div>
+                    </div>
+                    <div className="department-options">
+                      {DEFAULT_DEPARTMENTS.map((department) => (
+                        <AppCheckbox
+                          aria-label={`Use ${department} department`}
+                          isSelected={departmentDraft.includes(department)}
+                          key={department}
+                          onValueChange={() =>
+                            toggleDefaultDepartment(department)
+                          }
+                        >
+                          {department}
+                        </AppCheckbox>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="form-card">
+                    <div className="admin-toolbar">
+                      <div>
+                        <h3 className="panel-title">Custom departments</h3>
+                        <p className="admin-note">
+                          Add departments specific to this store.
+                        </p>
+                      </div>
+                      <button
+                        className="secondary-button"
+                        disabled={!customDepartment.trim()}
+                        onClick={addCustomDepartment}
+                        type="button"
+                      >
+                        Add
+                      </button>
+                    </div>
+                    <AppInput
+                      aria-label="Custom department name"
+                      onChange={(event) =>
+                        setCustomDepartment(event.target.value)
+                      }
+                      placeholder="e.g. Kitchen"
+                      type="text"
+                      value={customDepartment}
+                    />
+                    <div className="department-chips">
+                      {departmentDraft.length === 0 && (
+                        <p className="admin-note">
+                          Select at least one department.
+                        </p>
+                      )}
+                      {departmentDraft.map((department) => (
+                        <span className="department-chip" key={department}>
+                          {department}
+                          <button
+                            aria-label={`Remove ${department}`}
+                            className="text-button"
+                            onClick={() =>
+                              setDepartmentDraft((current) =>
+                                current.filter((entry) => entry !== department),
+                              )
+                            }
+                            type="button"
+                          >
+                            Remove
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+
+                  <FormActions
+                    onSecondary={() =>
+                      setDepartmentDraft(data.settings.departments)
+                    }
+                    secondaryLabel="Reset"
+                    submitLabel="Save departments"
+                  />
+                </form>
+              ) : (
+                <p className="admin-note">
+                  You have view-only access to department settings.
+                </p>
+              )}
+            </Panel>
+          )}
+
           {activeTab === 'inventory' && (
             <Panel
               title="Inventory"
@@ -964,7 +1035,7 @@ const Setup = ({ embedded = false }: Props) => {
                           control={inventoryForm.control}
                           label="Department"
                           name="category"
-                          options={DEPARTMENT_OPTIONS}
+                          options={departmentOptions}
                         />
                       </Field>
                       <Field
@@ -1077,158 +1148,11 @@ const Setup = ({ embedded = false }: Props) => {
                 emptyTitle="No menu items yet"
                 emptyMessage="Add your first menu/POS item."
               />
-              {menuPanelOpen && canManageInventory && (
-                <SidePanel
-                  label="Menu item"
-                  onClose={resetMenuDraft}
-                  subtitle="Set price, department, and optional recipe."
-                  title={editingMenuId ? 'Edit menu item' : 'Add menu item'}
-                  variant="overlay"
-                >
-                  <form
-                    className="admin-form"
-                    onSubmit={menuForm.handleSubmit(handleMenuSubmit)}
-                  >
-                    <div className="field-grid">
-                      <Field
-                        label="Name"
-                        error={menuForm.formState.errors.name?.message}
-                      >
-                        <AppInput
-                          aria-label="Menu item name"
-                          type="text"
-                          {...menuForm.register('name')}
-                        />
-                      </Field>
-                      <Field
-                        label="Department"
-                        error={menuForm.formState.errors.category?.message}
-                      >
-                        <FormSelect
-                          control={menuForm.control}
-                          label="Department"
-                          name="category"
-                          options={DEPARTMENT_OPTIONS}
-                        />
-                      </Field>
-                      <Field
-                        label="Price"
-                        error={menuForm.formState.errors.price?.message}
-                      >
-                        <AppInput
-                          aria-label="Price"
-                          min="0"
-                          step="0.01"
-                          type="number"
-                          {...menuForm.register('price')}
-                        />
-                      </Field>
-                      <Field
-                        label="Prep time"
-                        hint="Minutes"
-                        error={menuForm.formState.errors.prepTime?.message}
-                      >
-                        <AppInput
-                          aria-label="Prep time"
-                          min="0"
-                          step="1"
-                          type="number"
-                          {...menuForm.register('prepTime')}
-                        />
-                      </Field>
-                      <Field
-                        label="Badge"
-                        hint="Optional menu label"
-                        error={menuForm.formState.errors.badge?.message}
-                      >
-                        <AppInput
-                          aria-label="Badge"
-                          type="text"
-                          {...menuForm.register('badge')}
-                        />
-                      </Field>
-                    </div>
-                    <div className="form-card">
-                      <div className="admin-toolbar">
-                        <div>
-                          <h3 className="panel-title">Recipe</h3>
-                          <p className="admin-note">
-                            Choose stock items and the quantity used per
-                            serving.
-                          </p>
-                        </div>
-                        <button
-                          className="secondary-button"
-                          disabled={
-                            !canManageInventory || recipeFields.length >= 3
-                          }
-                          onClick={addRecipeLine}
-                          type="button"
-                        >
-                          Add line
-                        </button>
-                      </div>
-                      {recipeFields.length === 0 && (
-                        <p className="admin-note">No recipe lines added.</p>
-                      )}
-                      {recipeFields.map((field, index) => (
-                        <div className="field-grid" key={field.id}>
-                          <Field
-                            label={`Ingredient ${index + 1}`}
-                            error={
-                              menuForm.formState.errors.recipe?.[index]?.itemId
-                                ?.message
-                            }
-                          >
-                            <FormSelect
-                              control={menuForm.control}
-                              label={`Ingredient ${index + 1}`}
-                              name={`recipe.${index}.itemId`}
-                              options={[
-                                { key: '', label: 'Choose item' },
-                                ...data.inventory.map((item) => ({
-                                  key: item.id,
-                                  label: item.name,
-                                })),
-                              ]}
-                              placeholder="Choose item"
-                            />
-                          </Field>
-                          <Field
-                            label="Quantity"
-                            error={
-                              menuForm.formState.errors.recipe?.[index]
-                                ?.quantity?.message
-                            }
-                          >
-                            <AppInput
-                              aria-label="Quantity"
-                              min="0"
-                              step="any"
-                              type="number"
-                              {...menuForm.register(`recipe.${index}.quantity`)}
-                            />
-                          </Field>
-                          <Field label="Actions">
-                            <button
-                              className="icon-button"
-                              onClick={() => removeRecipeLine(index)}
-                              type="button"
-                            >
-                              Remove
-                            </button>
-                          </Field>
-                        </div>
-                      ))}
-                    </div>
-                    <FormActions
-                      submitLabel={editingMenuId ? 'Save changes' : 'Add item'}
-                      secondaryLabel="Cancel"
-                      onSecondary={resetMenuDraft}
-                    />
-                  </form>
-                </SidePanel>
-              )}
+              <MenuItemPanel
+                editingItem={editingMenu}
+                onClose={closeMenuPanel}
+                open={menuPanelOpen}
+              />
             </Panel>
           )}
 

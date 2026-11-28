@@ -9,6 +9,7 @@ import {
   AppSelect,
   AppTextarea,
   EmptyState,
+  ExpenseForm,
   Field,
   FormActions,
   FormDatePicker,
@@ -183,11 +184,13 @@ const Reports = () => {
     currentUser?.role === 'Cashier' ? currentUser.id : undefined;
   const isCashier = cashierId !== undefined;
   const canClose = can('dayClose');
+  const canManageExpenses = can('manageExpenses');
   const today = dateKey();
 
   const [activeTab, setActiveTab] = useState('day');
   const [month, setMonth] = useState(today.slice(0, 7));
   const [editingCloseId, setEditingCloseId] = useState<string | null>(null);
+  const [expenseFormOpen, setExpenseFormOpen] = useState(false);
   const [copied, setCopied] = useState(false);
 
   const addForm = useForm<DayCloseValues>({
@@ -414,6 +417,17 @@ const Reports = () => {
   return (
     <DashboardLayout>
       <PageHeader
+        actions={
+          canManageExpenses ? (
+            <button
+              className="primary-button"
+              onClick={() => setExpenseFormOpen((open) => !open)}
+              type="button"
+            >
+              {expenseFormOpen ? 'Close form' : 'Add expense'}
+            </button>
+          ) : undefined
+        }
         subtitle="Daily performance, cash reconciliation, monthly trends, and data exports."
         title="Reports"
       />
@@ -437,6 +451,18 @@ const Reports = () => {
               </Field>
             </div>
           </Panel>
+
+          {activeTab === 'day' && canManageExpenses && expenseFormOpen && (
+            <Panel
+              subtitle="Record a store-wide cost against the selected date."
+              title="Add expense"
+            >
+              <ExpenseForm
+                defaultDate={date}
+                onDone={() => setExpenseFormOpen(false)}
+              />
+            </Panel>
+          )}
 
           {report.orderCount === 0 && (
             <Panel title="No sales recorded">
