@@ -123,11 +123,18 @@ interface StoreValue {
   locked: boolean;
   can: (permission: Permission) => boolean;
   login: (email: string, password: string) => boolean;
+  bootstrapOwner: (input: {
+    name: string;
+    email: string;
+    password: string;
+    pin: string;
+  }) => boolean;
   logout: () => void;
   lock: () => void;
   unlock: (pin: string) => boolean;
   setPin: (currentPin: string, nextPin: string) => boolean;
   updateSettings: (patch: Partial<AppSettings>) => void;
+  completeSetup: () => void;
   addVendor: (input: Timeless<Vendor>) => void;
   updateVendor: (
     id: string,
@@ -256,10 +263,19 @@ const normalizeData = (value: unknown): BentoData | null => {
   }
 
   const seed = createSeedData();
+  const settings = {
+    ...seed.settings,
+    ...parsed.settings,
+    setupComplete:
+      typeof (parsed.settings as Partial<AppSettings> | undefined)
+        ?.setupComplete === 'boolean'
+        ? Boolean((parsed.settings as Partial<AppSettings>).setupComplete)
+        : true,
+  };
   return {
     ...seed,
     ...parsed,
-    settings: { ...seed.settings, ...parsed.settings },
+    settings,
   } as BentoData;
 };
 
@@ -439,6 +455,21 @@ export const StoreProvider = ({ children }: { children: React.ReactNode }) => {
     },
     [apply, require],
   );
+
+  const completeSetup = useCallback(() => {
+    require('manageSettings');
+    apply(
+      (current) => ({
+        ...current,
+        settings: { ...current.settings, setupComplete: true },
+      }),
+      {
+        action: 'setting',
+        entity: 'Setup',
+        summary: 'Completed register setup.',
+      },
+    );
+  }, [apply, require]);
 
   const addVendor = useCallback(
     (input: Timeless<Vendor>) => {
@@ -1086,6 +1117,51 @@ export const StoreProvider = ({ children }: { children: React.ReactNode }) => {
     [apply, require],
   );
 
+  const bootstrapOwner = useCallback(
+    (input: { name: string; email: string; password: string; pin: string }) => {
+      const name = input.name.trim();
+      const email = input.email.trim().toLowerCase();
+      const { password } = input;
+      const pin = input.pin.trim();
+      if (!name || !email || !password || !/^\d{4}$/.test(pin)) {
+        return false;
+      }
+      let created = false;
+      setData((current) => {
+        if (current.users.length > 0) {
+          return current;
+        }
+        const owner: AppUser = {
+          id: makeId('user'),
+          name,
+          email,
+          password,
+          role: 'Owner',
+          pin,
+          initials: initialsFor(name),
+          createdAt: new Date().toISOString(),
+        };
+        created = true;
+        return withAudit(
+          {
+            ...current,
+            users: [owner],
+            sessionUserId: owner.id,
+            locked: false,
+            settings: { ...current.settings, setupComplete: false },
+          },
+          {
+            action: 'role',
+            entity: 'Setup',
+            summary: `Created owner account for ${name}.`,
+          },
+        );
+      });
+      return created;
+    },
+    [],
+  );
+
   const updateUser = useCallback(
     (id: string, patch: Partial<AppUser>) => {
       require('manageRoles');
@@ -1140,8 +1216,9 @@ export const StoreProvider = ({ children }: { children: React.ReactNode }) => {
   );
 
   const resetData = useCallback(() => {
+    require('manageSettings');
     apply(() => createSeedData());
-  }, [apply]);
+  }, [apply, require]);
 
   const value = useMemo<StoreValue>(
     () => ({
@@ -1150,11 +1227,13 @@ export const StoreProvider = ({ children }: { children: React.ReactNode }) => {
       locked: data.locked,
       can,
       login,
+      bootstrapOwner,
       logout,
       lock,
       unlock,
       setPin,
       updateSettings,
+      completeSetup,
       addVendor,
       updateVendor,
       deleteVendor,
@@ -1324,6 +1403,7 @@ export const StoreProvider = ({ children }: { children: React.ReactNode }) => {
       deleteVendorPayment,
       logAudit,
       login,
+      bootstrapOwner,
       lock,
       logout,
       patchRecord,
@@ -1339,6 +1419,7 @@ export const StoreProvider = ({ children }: { children: React.ReactNode }) => {
       updateMenuItem,
       updateSale,
       updateSettings,
+      completeSetup,
       updateUser,
       updateVendor,
       updateVendorPayment,

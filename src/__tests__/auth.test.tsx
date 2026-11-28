@@ -6,9 +6,8 @@ import Auth from '../pages/Auth';
 const mockLogin = jest.fn(() => true);
 
 jest.mock('context', () => ({
-  DEMO_EMAIL: 'ada@bento.pos',
-  DEMO_PASSWORD: 'bento1234',
-  useAuth: () => ({ login: mockLogin }),
+  useAuth: () => ({ login: mockLogin, bootstrapOwner: jest.fn(() => true) }),
+  useStore: () => ({ data: { users: [{ id: 'u1' }] } }),
 }));
 
 describe('Auth', () => {
@@ -24,15 +23,15 @@ describe('Auth', () => {
     );
 
     fireEvent.change(screen.getByLabelText('Email'), {
-      target: { value: 'ada@bento.pos' },
+      target: { value: 'owner@example.com' },
     });
     fireEvent.change(screen.getByLabelText('Password'), {
-      target: { value: 'bento1234' },
+      target: { value: 'secret123' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Open register' }));
 
     await waitFor(() => {
-      expect(mockLogin).toHaveBeenCalledWith('ada@bento.pos', 'bento1234');
+      expect(mockLogin).toHaveBeenCalledWith('owner@example.com', 'secret123');
     });
   });
 });

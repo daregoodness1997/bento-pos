@@ -13,6 +13,7 @@ import {
   PageHeader,
   Panel,
   RecordTable,
+  SidePanel,
   StatGrid,
   StatTile,
 } from 'components';
@@ -668,13 +669,16 @@ const Vendors = () => {
 
   const vendorFormPanel =
     canManage && vendorFormOpen ? (
-      <Panel
-        title={editingVendorId ? 'Edit vendor' : 'Add vendor'}
+      <SidePanel
+        label="Vendor"
+        onClose={resetVendorForm}
         subtitle={
           editingVendorId
             ? 'Update contact details and payment terms.'
             : 'Vendor names are permanent once saved.'
         }
+        title={editingVendorId ? 'Edit vendor' : 'Add vendor'}
+        variant="overlay"
       >
         <form
           className="admin-form"
@@ -729,7 +733,7 @@ const Vendors = () => {
             onSecondary={resetVendorForm}
           />
         </form>
-      </Panel>
+      </SidePanel>
     ) : null;
 
   if (!canView) {
@@ -790,27 +794,14 @@ const Vendors = () => {
         <div className="admin-form">
           <Panel title="All vendors" subtitle="Sorted by outstanding balance.">
             {vendorRows.length === 0 ? (
-              <>
-                <EmptyState
-                  title="No vendors yet"
-                  message={
-                    canManage
-                      ? 'Add a vendor to start tracking deliveries and payments.'
-                      : 'No vendor records are available.'
-                  }
-                />
-                {canManage && (
-                  <div className="form-actions">
-                    <button
-                      className="primary-button"
-                      onClick={openVendorForm}
-                      type="button"
-                    >
-                      Add vendor
-                    </button>
-                  </div>
-                )}
-              </>
+              <EmptyState
+                title="No vendors yet"
+                message={
+                  canManage
+                    ? 'Add a vendor to start tracking deliveries and payments.'
+                    : 'No vendor records are available.'
+                }
+              />
             ) : (
               <div className="vendor-list">
                 {vendorRows.map((row) => (
@@ -920,13 +911,13 @@ const Vendors = () => {
             )}
 
             {canManage && deliveryFormOpen && (
-              <div className="form-card">
-                <h3 className="panel-title">
-                  {editingDeliveryId ? 'Edit delivery' : 'Record delivery'}
-                </h3>
-                <p className="panel-subtitle">
-                  The unpaid balance clears against the oldest delivery first.
-                </p>
+              <SidePanel
+                label="Delivery"
+                onClose={resetDeliveryForm}
+                subtitle="Unpaid balance clears against the oldest delivery first."
+                title={editingDeliveryId ? 'Edit delivery' : 'Record delivery'}
+                variant="overlay"
+              >
                 <form
                   className="admin-form"
                   onSubmit={deliveryForm.handleSubmit(handleDeliverySubmit)}
@@ -1040,17 +1031,17 @@ const Vendors = () => {
                     onSecondary={resetDeliveryForm}
                   />
                 </form>
-              </div>
+              </SidePanel>
             )}
 
             {canManage && paymentFormOpen && (
-              <div className="form-card">
-                <h3 className="panel-title">
-                  {editingPaymentId ? 'Edit vendor payment' : 'Pay vendor'}
-                </h3>
-                <p className="panel-subtitle">
-                  Payments clear the oldest unpaid deliveries first.
-                </p>
+              <SidePanel
+                label="Vendor payment"
+                onClose={resetPaymentForm}
+                subtitle="Payments clear the oldest unpaid deliveries first."
+                title={editingPaymentId ? 'Edit vendor payment' : 'Pay vendor'}
+                variant="overlay"
+              >
                 <form
                   className="admin-form"
                   onSubmit={paymentForm.handleSubmit(handlePaymentSubmit)}
@@ -1113,7 +1104,7 @@ const Vendors = () => {
                     onSecondary={resetPaymentForm}
                   />
                 </form>
-              </div>
+              </SidePanel>
             )}
 
             <div className="form-card">

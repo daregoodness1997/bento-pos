@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useFieldArray, useForm } from 'react-hook-form';
+import { useNavigate } from 'react-router-dom';
 
 import { DashboardLayout } from 'layouts';
 import {
@@ -13,6 +14,7 @@ import {
   PageHeader,
   Panel,
   RecordTable,
+  SidePanel,
   StatTile,
 } from 'components';
 import type { TableColumn } from 'components';
@@ -29,12 +31,7 @@ import type {
   OpeningBalancesValues,
   UserValues,
 } from 'schemas/forms';
-import {
-  DEFAULT_INVENTORY,
-  DEFAULT_MENU,
-  DEFAULT_SETTINGS,
-  dateKey,
-} from 'store/seed';
+import { DEFAULT_SETTINGS, dateKey } from 'store/seed';
 import type {
   AppSettings,
   AppUser,
@@ -73,7 +70,7 @@ const DEPARTMENT_OPTIONS = DEPARTMENTS.map((department) => ({
 }));
 const ROLES: Role[] = ['Owner', 'Manager', 'Cashier', 'Auditor'];
 const ROLE_OPTIONS = ROLES.map((role) => ({ key: role, label: role }));
-const DEFAULT_PASSWORD = 'bento1234';
+const DEFAULT_PASSWORD = 'change-me';
 
 type AccessLevel = 'Viewer' | 'Contributor' | 'Editor';
 
@@ -152,6 +149,7 @@ const Setup = ({ embedded = false }: Props) => {
     currentUser,
     can,
     updateSettings,
+    completeSetup,
     addInventoryItem,
     updateInventoryItem,
     deleteInventoryItem,
@@ -162,11 +160,14 @@ const Setup = ({ embedded = false }: Props) => {
     updateUser,
     deleteUser,
     resetData,
-    logAudit,
   } = useStore();
   const confirmAction = useConfirm();
+  const navigate = useNavigate();
 
   const [activeTab, setActiveTab] = useState<TabId>('overview');
+  const [inventoryPanelOpen, setInventoryPanelOpen] = useState(false);
+  const [menuPanelOpen, setMenuPanelOpen] = useState(false);
+  const [userPanelOpen, setUserPanelOpen] = useState(false);
   const [editingInventoryId, setEditingInventoryId] = useState<string | null>(
     null,
   );
@@ -272,15 +273,6 @@ const Setup = ({ embedded = false }: Props) => {
   const completedSteps = checklist.filter((item) => item.done).length;
   const progress = Math.round((completedSteps / checklist.length) * 100);
 
-  const missingSampleCount = useMemo(() => {
-    const inventoryIds = new Set(data.inventory.map((item) => item.id));
-    const menuIds = new Set(data.menu.map((item) => item.id));
-    return (
-      DEFAULT_INVENTORY.filter((item) => !inventoryIds.has(item.id)).length +
-      DEFAULT_MENU.filter((item) => !menuIds.has(item.id)).length
-    );
-  }, [data.inventory, data.menu]);
-
   const inventoryNames = useMemo(
     () => new Map(data.inventory.map((item) => [item.id, item.name])),
     [data.inventory],
@@ -301,7 +293,15 @@ const Setup = ({ embedded = false }: Props) => {
 
   const resetInventoryDraft = () => {
     setEditingInventoryId(null);
+    setInventoryPanelOpen(false);
     inventoryForm.reset(emptyInventoryDraft());
+  };
+
+  const openInventoryCreate = () => {
+    if (!canManageInventory) return;
+    setEditingInventoryId(null);
+    inventoryForm.reset(emptyInventoryDraft());
+    setInventoryPanelOpen(true);
   };
 
   const startInventoryEdit = (item: InventoryItem) => {
@@ -318,6 +318,7 @@ const Setup = ({ embedded = false }: Props) => {
       reorderLevel: String(item.reorderLevel),
       targetLevel: String(item.targetLevel),
     });
+    setInventoryPanelOpen(true);
   };
 
   const handleInventorySubmit = (values: InventoryItemValues) => {
@@ -344,7 +345,16 @@ const Setup = ({ embedded = false }: Props) => {
   const resetMenuDraft = () => {
     setEditingMenuId(null);
     setMenuTone('signal');
+    setMenuPanelOpen(false);
     menuForm.reset(emptyMenuDraft());
+  };
+
+  const openMenuCreate = () => {
+    if (!canManageInventory) return;
+    setEditingMenuId(null);
+    setMenuTone('signal');
+    menuForm.reset(emptyMenuDraft());
+    setMenuPanelOpen(true);
   };
 
   const startMenuEdit = (item: MenuItem) => {
@@ -364,6 +374,7 @@ const Setup = ({ embedded = false }: Props) => {
         quantity: String(line.quantity),
       })),
     });
+    setMenuPanelOpen(true);
   };
 
   const addRecipeLine = () => {
@@ -402,46 +413,6 @@ const Setup = ({ embedded = false }: Props) => {
       addMenuItem(input);
     }
     resetMenuDraft();
-  };
-
-  const handleLoadSampleMenu = () => {
-    if (!canManageInventory || missingSampleCount === 0) {
-      return;
-    }
-    const inventoryIds = new Set(data.inventory.map((item) => item.id));
-    const menuIds = new Set(data.menu.map((item) => item.id));
-    const missingInventory = DEFAULT_INVENTORY.filter(
-      (item) => !inventoryIds.has(item.id),
-    );
-    const missingMenu = DEFAULT_MENU.filter((item) => !menuIds.has(item.id));
-
-    missingInventory.forEach((item) => {
-      addInventoryItem({
-        name: item.name,
-        category: item.category,
-        unit: item.unit,
-        openingStock: item.openingStock,
-        cost: item.cost,
-        reorderLevel: item.reorderLevel,
-        targetLevel: item.targetLevel,
-      });
-    });
-    missingMenu.forEach((item) => {
-      addMenuItem({
-        name: item.name,
-        category: item.category,
-        price: item.price,
-        prepTime: item.prepTime,
-        badge: item.badge,
-        tone: item.tone,
-        recipe: item.recipe.map((line) => ({ ...line })),
-      });
-    });
-    logAudit({
-      action: 'create',
-      entity: 'Sample menu',
-      summary: `Loaded ${missingMenu.length} menu item(s) and ${missingInventory.length} inventory item(s) on ${dateKey()}.`,
-    });
   };
 
   const handleRoleChange = async (id: string, role: Role) => {
@@ -515,6 +486,7 @@ const Setup = ({ embedded = false }: Props) => {
       pin: values.pin,
     });
     userForm.reset(emptyUserDraft());
+    setUserPanelOpen(false);
     setUserMessage(`${name} added as ${values.role}.`);
   };
 
@@ -524,7 +496,8 @@ const Setup = ({ embedded = false }: Props) => {
     }
     if (
       await confirmAction(
-        'Reset all data to the sample register? Your changes will be lost.',
+        'Reset all data on this device? This cannot be undone.',
+        { title: 'Reset register data?', confirmLabel: 'Reset data' },
       )
     ) {
       resetData();
@@ -919,15 +892,7 @@ const Setup = ({ embedded = false }: Props) => {
                       />
                     </Field>
                   </div>
-                  <FormActions
-                    submitLabel="Save balances"
-                    secondaryLabel="Use sample values"
-                    onSecondary={() =>
-                      balanceForm.reset(
-                        balanceFormFromSettings(DEFAULT_SETTINGS),
-                      )
-                    }
-                  />
+                  <FormActions submitLabel="Save balances" />
                 </form>
               )}
             </Panel>
@@ -938,9 +903,17 @@ const Setup = ({ embedded = false }: Props) => {
               title="Inventory"
               subtitle="Track what is in stock and when to reorder."
               actions={
-                <span className="badge">
-                  {canManageInventory ? 'Editable' : 'View only'}
-                </span>
+                canManageInventory ? (
+                  <button
+                    className="primary-button"
+                    onClick={openInventoryCreate}
+                    type="button"
+                  >
+                    Add item
+                  </button>
+                ) : (
+                  <span className="badge">View only</span>
+                )
               }
             >
               {!canManageInventory && (
@@ -954,129 +927,141 @@ const Setup = ({ embedded = false }: Props) => {
                 rows={data.inventory}
                 getKey={(item) => item.id}
                 emptyTitle="No inventory yet"
-                emptyMessage="Add your first stock item below."
+                emptyMessage="Add your first stock item."
               />
-              {canManageInventory && (
-                <form
-                  className="admin-form form-card"
-                  onSubmit={inventoryForm.handleSubmit(handleInventorySubmit)}
+              {inventoryPanelOpen && canManageInventory && (
+                <SidePanel
+                  label="Inventory item"
+                  onClose={resetInventoryDraft}
+                  subtitle="Set units and stock thresholds used across the app."
+                  title={
+                    editingInventoryId
+                      ? 'Edit inventory item'
+                      : 'Add inventory item'
+                  }
+                  variant="overlay"
                 >
-                  <h3 className="panel-title">
-                    {editingInventoryId ? 'Edit item' : 'Add inventory item'}
-                  </h3>
-                  <div className="field-grid">
-                    <Field
-                      label="Name"
-                      error={inventoryForm.formState.errors.name?.message}
-                    >
-                      <AppInput
-                        aria-label="Inventory item name"
-                        type="text"
-                        {...inventoryForm.register('name')}
-                      />
-                    </Field>
-                    <Field
-                      label="Department"
-                      error={inventoryForm.formState.errors.category?.message}
-                    >
-                      <FormSelect
-                        control={inventoryForm.control}
+                  <form
+                    className="admin-form"
+                    onSubmit={inventoryForm.handleSubmit(handleInventorySubmit)}
+                  >
+                    <div className="field-grid">
+                      <Field
+                        label="Name"
+                        error={inventoryForm.formState.errors.name?.message}
+                      >
+                        <AppInput
+                          aria-label="Inventory item name"
+                          type="text"
+                          {...inventoryForm.register('name')}
+                        />
+                      </Field>
+                      <Field
                         label="Department"
-                        name="category"
-                        options={DEPARTMENT_OPTIONS}
-                      />
-                    </Field>
-                    <Field
-                      label="Unit"
-                      hint="e.g. kg, pieces, litres"
-                      error={inventoryForm.formState.errors.unit?.message}
-                    >
-                      <AppInput
-                        aria-label="Unit"
-                        type="text"
-                        {...inventoryForm.register('unit')}
-                      />
-                    </Field>
-                    <Field
-                      label="Opening stock"
-                      error={
-                        inventoryForm.formState.errors.openingStock?.message
+                        error={inventoryForm.formState.errors.category?.message}
+                      >
+                        <FormSelect
+                          control={inventoryForm.control}
+                          label="Department"
+                          name="category"
+                          options={DEPARTMENT_OPTIONS}
+                        />
+                      </Field>
+                      <Field
+                        label="Unit"
+                        hint="e.g. kg, pieces, litres"
+                        error={inventoryForm.formState.errors.unit?.message}
+                      >
+                        <AppInput
+                          aria-label="Unit"
+                          type="text"
+                          {...inventoryForm.register('unit')}
+                        />
+                      </Field>
+                      <Field
+                        label="Opening stock"
+                        error={
+                          inventoryForm.formState.errors.openingStock?.message
+                        }
+                      >
+                        <AppInput
+                          aria-label="Opening stock"
+                          min="0"
+                          step="any"
+                          type="number"
+                          {...inventoryForm.register('openingStock')}
+                        />
+                      </Field>
+                      <Field
+                        label="Cost"
+                        error={inventoryForm.formState.errors.cost?.message}
+                      >
+                        <AppInput
+                          aria-label="Cost"
+                          min="0"
+                          step="0.01"
+                          type="number"
+                          {...inventoryForm.register('cost')}
+                        />
+                      </Field>
+                      <Field
+                        label="Reorder level"
+                        error={
+                          inventoryForm.formState.errors.reorderLevel?.message
+                        }
+                      >
+                        <AppInput
+                          aria-label="Reorder level"
+                          min="0"
+                          step="any"
+                          type="number"
+                          {...inventoryForm.register('reorderLevel')}
+                        />
+                      </Field>
+                      <Field
+                        label="Target level"
+                        error={
+                          inventoryForm.formState.errors.targetLevel?.message
+                        }
+                      >
+                        <AppInput
+                          aria-label="Target level"
+                          min="0"
+                          step="any"
+                          type="number"
+                          {...inventoryForm.register('targetLevel')}
+                        />
+                      </Field>
+                    </div>
+                    <FormActions
+                      submitLabel={
+                        editingInventoryId ? 'Save changes' : 'Add item'
                       }
-                    >
-                      <AppInput
-                        aria-label="Opening stock"
-                        min="0"
-                        step="any"
-                        type="number"
-                        {...inventoryForm.register('openingStock')}
-                      />
-                    </Field>
-                    <Field
-                      label="Cost"
-                      error={inventoryForm.formState.errors.cost?.message}
-                    >
-                      <AppInput
-                        aria-label="Cost"
-                        min="0"
-                        step="0.01"
-                        type="number"
-                        {...inventoryForm.register('cost')}
-                      />
-                    </Field>
-                    <Field
-                      label="Reorder level"
-                      error={
-                        inventoryForm.formState.errors.reorderLevel?.message
-                      }
-                    >
-                      <AppInput
-                        aria-label="Reorder level"
-                        min="0"
-                        step="any"
-                        type="number"
-                        {...inventoryForm.register('reorderLevel')}
-                      />
-                    </Field>
-                    <Field
-                      label="Target level"
-                      error={
-                        inventoryForm.formState.errors.targetLevel?.message
-                      }
-                    >
-                      <AppInput
-                        aria-label="Target level"
-                        min="0"
-                        step="any"
-                        type="number"
-                        {...inventoryForm.register('targetLevel')}
-                      />
-                    </Field>
-                  </div>
-                  <FormActions
-                    submitLabel={
-                      editingInventoryId ? 'Save changes' : 'Add item'
-                    }
-                    secondaryLabel="Cancel"
-                    onSecondary={resetInventoryDraft}
-                  />
-                </form>
+                      secondaryLabel="Cancel"
+                      onSecondary={resetInventoryDraft}
+                    />
+                  </form>
+                </SidePanel>
               )}
             </Panel>
           )}
 
           {activeTab === 'menu' && (
             <Panel
-              title="Menu & prices"
+              title="Menu / POS items"
               subtitle="Set prices and link each dish to up to three stock items."
               actions={
-                <button
-                  className="secondary-button"
-                  disabled={!canManageInventory || missingSampleCount === 0}
-                  onClick={handleLoadSampleMenu}
-                  type="button"
-                >
-                  Load sample menu
-                </button>
+                canManageInventory ? (
+                  <button
+                    className="primary-button"
+                    onClick={openMenuCreate}
+                    type="button"
+                  >
+                    Add item
+                  </button>
+                ) : (
+                  <span className="badge">View only</span>
+                )
               }
             >
               {!canManageInventory && (
@@ -1090,153 +1075,159 @@ const Setup = ({ embedded = false }: Props) => {
                 rows={data.menu}
                 getKey={(item) => item.id}
                 emptyTitle="No menu items yet"
-                emptyMessage="Add a dish below or load the sample menu."
+                emptyMessage="Add your first menu/POS item."
               />
-              {canManageInventory && (
-                <form
-                  className="admin-form form-card"
-                  onSubmit={menuForm.handleSubmit(handleMenuSubmit)}
+              {menuPanelOpen && canManageInventory && (
+                <SidePanel
+                  label="Menu item"
+                  onClose={resetMenuDraft}
+                  subtitle="Set price, department, and optional recipe."
+                  title={editingMenuId ? 'Edit menu item' : 'Add menu item'}
+                  variant="overlay"
                 >
-                  <h3 className="panel-title">
-                    {editingMenuId ? 'Edit menu item' : 'Add menu item'}
-                  </h3>
-                  <div className="field-grid">
-                    <Field
-                      label="Name"
-                      error={menuForm.formState.errors.name?.message}
-                    >
-                      <AppInput
-                        aria-label="Menu item name"
-                        type="text"
-                        {...menuForm.register('name')}
-                      />
-                    </Field>
-                    <Field
-                      label="Department"
-                      error={menuForm.formState.errors.category?.message}
-                    >
-                      <FormSelect
-                        control={menuForm.control}
-                        label="Department"
-                        name="category"
-                        options={DEPARTMENT_OPTIONS}
-                      />
-                    </Field>
-                    <Field
-                      label="Price"
-                      error={menuForm.formState.errors.price?.message}
-                    >
-                      <AppInput
-                        aria-label="Price"
-                        min="0"
-                        step="0.01"
-                        type="number"
-                        {...menuForm.register('price')}
-                      />
-                    </Field>
-                    <Field
-                      label="Prep time"
-                      hint="Minutes"
-                      error={menuForm.formState.errors.prepTime?.message}
-                    >
-                      <AppInput
-                        aria-label="Prep time"
-                        min="0"
-                        step="1"
-                        type="number"
-                        {...menuForm.register('prepTime')}
-                      />
-                    </Field>
-                    <Field
-                      label="Badge"
-                      hint="Optional menu label"
-                      error={menuForm.formState.errors.badge?.message}
-                    >
-                      <AppInput
-                        aria-label="Badge"
-                        type="text"
-                        {...menuForm.register('badge')}
-                      />
-                    </Field>
-                  </div>
-                  <div className="form-card">
-                    <div className="admin-toolbar">
-                      <div>
-                        <h3 className="panel-title">Recipe</h3>
-                        <p className="admin-note">
-                          Choose stock items and the quantity used per serving.
-                        </p>
-                      </div>
-                      <button
-                        className="secondary-button"
-                        disabled={
-                          !canManageInventory || recipeFields.length >= 3
-                        }
-                        onClick={addRecipeLine}
-                        type="button"
+                  <form
+                    className="admin-form"
+                    onSubmit={menuForm.handleSubmit(handleMenuSubmit)}
+                  >
+                    <div className="field-grid">
+                      <Field
+                        label="Name"
+                        error={menuForm.formState.errors.name?.message}
                       >
-                        Add line
-                      </button>
+                        <AppInput
+                          aria-label="Menu item name"
+                          type="text"
+                          {...menuForm.register('name')}
+                        />
+                      </Field>
+                      <Field
+                        label="Department"
+                        error={menuForm.formState.errors.category?.message}
+                      >
+                        <FormSelect
+                          control={menuForm.control}
+                          label="Department"
+                          name="category"
+                          options={DEPARTMENT_OPTIONS}
+                        />
+                      </Field>
+                      <Field
+                        label="Price"
+                        error={menuForm.formState.errors.price?.message}
+                      >
+                        <AppInput
+                          aria-label="Price"
+                          min="0"
+                          step="0.01"
+                          type="number"
+                          {...menuForm.register('price')}
+                        />
+                      </Field>
+                      <Field
+                        label="Prep time"
+                        hint="Minutes"
+                        error={menuForm.formState.errors.prepTime?.message}
+                      >
+                        <AppInput
+                          aria-label="Prep time"
+                          min="0"
+                          step="1"
+                          type="number"
+                          {...menuForm.register('prepTime')}
+                        />
+                      </Field>
+                      <Field
+                        label="Badge"
+                        hint="Optional menu label"
+                        error={menuForm.formState.errors.badge?.message}
+                      >
+                        <AppInput
+                          aria-label="Badge"
+                          type="text"
+                          {...menuForm.register('badge')}
+                        />
+                      </Field>
                     </div>
-                    {recipeFields.length === 0 && (
-                      <p className="admin-note">No recipe lines added.</p>
-                    )}
-                    {recipeFields.map((field, index) => (
-                      <div className="field-grid" key={field.id}>
-                        <Field
-                          label={`Ingredient ${index + 1}`}
-                          error={
-                            menuForm.formState.errors.recipe?.[index]?.itemId
-                              ?.message
+                    <div className="form-card">
+                      <div className="admin-toolbar">
+                        <div>
+                          <h3 className="panel-title">Recipe</h3>
+                          <p className="admin-note">
+                            Choose stock items and the quantity used per
+                            serving.
+                          </p>
+                        </div>
+                        <button
+                          className="secondary-button"
+                          disabled={
+                            !canManageInventory || recipeFields.length >= 3
                           }
+                          onClick={addRecipeLine}
+                          type="button"
                         >
-                          <FormSelect
-                            control={menuForm.control}
-                            label={`Ingredient ${index + 1}`}
-                            name={`recipe.${index}.itemId`}
-                            options={[
-                              { key: '', label: 'Choose item' },
-                              ...data.inventory.map((item) => ({
-                                key: item.id,
-                                label: item.name,
-                              })),
-                            ]}
-                            placeholder="Choose item"
-                          />
-                        </Field>
-                        <Field
-                          label="Quantity"
-                          error={
-                            menuForm.formState.errors.recipe?.[index]?.quantity
-                              ?.message
-                          }
-                        >
-                          <AppInput
-                            aria-label="Quantity"
-                            min="0"
-                            step="any"
-                            type="number"
-                            {...menuForm.register(`recipe.${index}.quantity`)}
-                          />
-                        </Field>
-                        <Field label="Actions">
-                          <button
-                            className="icon-button"
-                            onClick={() => removeRecipeLine(index)}
-                            type="button"
-                          >
-                            Remove
-                          </button>
-                        </Field>
+                          Add line
+                        </button>
                       </div>
-                    ))}
-                  </div>
-                  <FormActions
-                    submitLabel={editingMenuId ? 'Save changes' : 'Add item'}
-                    secondaryLabel="Cancel"
-                    onSecondary={resetMenuDraft}
-                  />
-                </form>
+                      {recipeFields.length === 0 && (
+                        <p className="admin-note">No recipe lines added.</p>
+                      )}
+                      {recipeFields.map((field, index) => (
+                        <div className="field-grid" key={field.id}>
+                          <Field
+                            label={`Ingredient ${index + 1}`}
+                            error={
+                              menuForm.formState.errors.recipe?.[index]?.itemId
+                                ?.message
+                            }
+                          >
+                            <FormSelect
+                              control={menuForm.control}
+                              label={`Ingredient ${index + 1}`}
+                              name={`recipe.${index}.itemId`}
+                              options={[
+                                { key: '', label: 'Choose item' },
+                                ...data.inventory.map((item) => ({
+                                  key: item.id,
+                                  label: item.name,
+                                })),
+                              ]}
+                              placeholder="Choose item"
+                            />
+                          </Field>
+                          <Field
+                            label="Quantity"
+                            error={
+                              menuForm.formState.errors.recipe?.[index]
+                                ?.quantity?.message
+                            }
+                          >
+                            <AppInput
+                              aria-label="Quantity"
+                              min="0"
+                              step="any"
+                              type="number"
+                              {...menuForm.register(`recipe.${index}.quantity`)}
+                            />
+                          </Field>
+                          <Field label="Actions">
+                            <button
+                              className="icon-button"
+                              onClick={() => removeRecipeLine(index)}
+                              type="button"
+                            >
+                              Remove
+                            </button>
+                          </Field>
+                        </div>
+                      ))}
+                    </div>
+                    <FormActions
+                      submitLabel={editingMenuId ? 'Save changes' : 'Add item'}
+                      secondaryLabel="Cancel"
+                      onSecondary={resetMenuDraft}
+                    />
+                  </form>
+                </SidePanel>
               )}
             </Panel>
           )}
@@ -1247,9 +1238,21 @@ const Setup = ({ embedded = false }: Props) => {
                 title="People & roles"
                 subtitle={`Signed in as ${currentUser?.name ?? 'no one'} (${currentUser?.role ?? 'none'}).`}
                 actions={
-                  <span className="badge">
-                    {canManageRoles ? 'Owner access' : 'View only'}
-                  </span>
+                  canManageRoles ? (
+                    <button
+                      className="primary-button"
+                      onClick={() => {
+                        setUserMessage('');
+                        userForm.reset(emptyUserDraft());
+                        setUserPanelOpen(true);
+                      }}
+                      type="button"
+                    >
+                      Add teammate
+                    </button>
+                  ) : (
+                    <span className="badge">View only</span>
+                  )
                 }
               >
                 {!canManageRoles && (
@@ -1258,6 +1261,7 @@ const Setup = ({ embedded = false }: Props) => {
                     message="Managers can view roles here, but only an Owner can add people, change roles, or remove accounts."
                   />
                 )}
+                {userMessage && <p className="pin-message">{userMessage}</p>}
                 <RecordTable
                   columns={userColumns}
                   rows={data.users}
@@ -1267,10 +1271,16 @@ const Setup = ({ embedded = false }: Props) => {
                 />
               </Panel>
 
-              {canManageRoles && (
-                <Panel
+              {userPanelOpen && canManageRoles && (
+                <SidePanel
+                  label="Teammate"
+                  onClose={() => {
+                    userForm.reset(emptyUserDraft());
+                    setUserPanelOpen(false);
+                  }}
+                  subtitle="New accounts get a temporary password."
                   title="Add a teammate"
-                  subtitle={`New accounts use the password ${DEFAULT_PASSWORD}.`}
+                  variant="overlay"
                 >
                   <form
                     className="admin-form"
@@ -1299,7 +1309,7 @@ const Setup = ({ embedded = false }: Props) => {
                       </Field>
                       <Field
                         label="Password"
-                        hint={`Default password: ${DEFAULT_PASSWORD}`}
+                        hint="Temporary password assigned on creation"
                       >
                         <AppInput
                           aria-label="Password"
@@ -1334,19 +1344,16 @@ const Setup = ({ embedded = false }: Props) => {
                         />
                       </Field>
                     </div>
-                    {userMessage && (
-                      <p className="pin-message">{userMessage}</p>
-                    )}
                     <FormActions
                       submitLabel="Add user"
-                      secondaryLabel="Clear"
+                      secondaryLabel="Cancel"
                       onSecondary={() => {
                         userForm.reset(emptyUserDraft());
-                        setUserMessage('');
+                        setUserPanelOpen(false);
                       }}
                     />
                   </form>
-                </Panel>
+                </SidePanel>
               )}
             </>
           )}
@@ -1394,7 +1401,7 @@ const Setup = ({ embedded = false }: Props) => {
               )}
               <div className="metric-row">
                 <span>
-                  Restore the original sample register and remove local changes.
+                  Remove all local register data and start fresh on this device.
                 </span>
                 <button
                   className="secondary-button"
@@ -1402,7 +1409,36 @@ const Setup = ({ embedded = false }: Props) => {
                   onClick={handleReset}
                   type="button"
                 >
-                  Reset sample data
+                  Reset data
+                </button>
+              </div>
+            </Panel>
+          )}
+
+          {!embedded && canManageSettings && (
+            <Panel
+              title="Finish setup"
+              subtitle={
+                data.settings.setupComplete
+                  ? 'Setup is complete. You can continue using the register.'
+                  : 'Complete setup to unlock the rest of the register.'
+              }
+            >
+              <div className="admin-toolbar">
+                <span className="badge">
+                  {completedSteps} of {checklist.length} checks complete
+                </span>
+                <button
+                  className="primary-button"
+                  onClick={() => {
+                    completeSetup();
+                    navigate('/app');
+                  }}
+                  type="button"
+                >
+                  {data.settings.setupComplete
+                    ? 'Go to dashboard'
+                    : 'Complete setup'}
                 </button>
               </div>
             </Panel>

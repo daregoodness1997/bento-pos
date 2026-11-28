@@ -68,6 +68,7 @@ interface SidePanelProps {
   subtitle?: string;
   onClose: () => void;
   children: React.ReactNode;
+  variant?: 'rail' | 'overlay';
 }
 
 export const SidePanel = ({
@@ -76,29 +77,52 @@ export const SidePanel = ({
   subtitle,
   onClose,
   children,
-}: SidePanelProps) => (
-  <aside aria-label={label} className="ticket-rail">
-    <div className="ticket-header">
-      <div className="ticket-eyebrow">
-        <span>{label}</span>
+  variant = 'rail',
+}: SidePanelProps) => {
+  const panel = (
+    <aside
+      aria-label={label}
+      className={`ticket-rail${variant === 'overlay' ? ' ticket-rail--overlay' : ''}`}
+    >
+      <div className="ticket-header">
+        <div className="ticket-eyebrow">
+          <span>{label}</span>
+          <button
+            aria-label="Close panel"
+            className="text-button"
+            onClick={onClose}
+            type="button"
+          >
+            Close
+          </button>
+        </div>
+        <h2 className="ticket-title">{title}</h2>
+        {subtitle && <p className="ticket-type">{subtitle}</p>}
+      </div>
+      <div className="ticket-scroll">{children}</div>
+    </aside>
+  );
+
+  if (variant === 'overlay') {
+    return (
+      <div className="sidepanel-overlay" role="dialog" aria-modal="true">
         <button
           aria-label="Close panel"
-          className="text-button"
+          className="sidepanel-overlay__backdrop"
           onClick={onClose}
           type="button"
-        >
-          Close
-        </button>
+        />
+        {panel}
       </div>
-      <h2 className="ticket-title">{title}</h2>
-      {subtitle && <p className="ticket-type">{subtitle}</p>}
-    </div>
-    <div className="ticket-scroll">{children}</div>
-  </aside>
-);
+    );
+  }
+
+  return panel;
+};
 
 SidePanel.defaultProps = {
   subtitle: undefined,
+  variant: 'rail',
 };
 
 interface StatTileProps {

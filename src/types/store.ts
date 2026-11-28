@@ -220,6 +220,7 @@ export interface AppSettings {
   openingBank: number;
   openingCustomerDebts: number;
   openingVendorDebts: number;
+  setupComplete: boolean;
 }
 
 export interface BentoData {

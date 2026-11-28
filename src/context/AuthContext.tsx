@@ -15,21 +15,34 @@ interface AuthContextValue {
   locked: boolean;
   pin: string;
   login: (email: string, password: string) => boolean;
+  bootstrapOwner: (input: {
+    name: string;
+    email: string;
+    password: string;
+    pin: string;
+  }) => boolean;
   logout: () => void;
   lock: () => void;
   unlock: (pin: string) => boolean;
   setPin: (currentPin: string, nextPin: string) => boolean;
 }
 
-export const DEMO_EMAIL = 'ada@bento.pos';
-export const DEMO_PASSWORD = 'bento1234';
 export const DEFAULT_PIN = '1234';
 
 export const AuthProvider = ({ children }: { children: ReactElement }) =>
   children;
 
 export const useAuth = (): AuthContextValue => {
-  const { currentUser, data, login, logout, lock, unlock, setPin } = useStore();
+  const {
+    currentUser,
+    data,
+    login,
+    bootstrapOwner,
+    logout,
+    lock,
+    unlock,
+    setPin,
+  } = useStore();
 
   return {
     user: currentUser
@@ -44,6 +57,7 @@ export const useAuth = (): AuthContextValue => {
     locked: data.locked,
     pin: currentUser?.pin ?? DEFAULT_PIN,
     login,
+    bootstrapOwner,
     logout,
     lock,
     unlock,

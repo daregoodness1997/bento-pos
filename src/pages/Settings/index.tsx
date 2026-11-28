@@ -6,7 +6,7 @@ import { useSearchParams } from 'react-router-dom';
 
 import { DashboardLayout } from 'layouts';
 import { AppInput, Field, PageHeader, ThermalPrinterPanel } from 'components';
-import { DEFAULT_PIN, useAuth, useConfirm, useStore } from 'context';
+import { useAuth, useConfirm, useStore } from 'context';
 import { pinSchema } from 'schemas/forms';
 import type { PinValues } from 'schemas/forms';
 import { DEFAULT_SETTINGS } from 'store/seed';
@@ -28,7 +28,7 @@ const readSection = (value: string | null): Section =>
 
 const Settings = () => {
   const { data, updateSettings } = useStore();
-  const { setPin: updatePin, lock, pin } = useAuth();
+  const { setPin: updatePin, lock } = useAuth();
   const confirmAction = useConfirm();
   const [searchParams, setSearchParams] = useSearchParams();
   const [section, setSection] = useState<Section>(() =>
@@ -313,11 +313,6 @@ const Settings = () => {
                   </Field>
                 </div>
                 {pinMessage && <p className="pin-message">{pinMessage}</p>}
-                {pin === DEFAULT_PIN && (
-                  <p className="pin-hint pin-hint--inline">
-                    Demo PIN: {DEFAULT_PIN}
-                  </p>
-                )}
                 <div className="pin-settings__actions">
                   <button
                     className="secondary-button"

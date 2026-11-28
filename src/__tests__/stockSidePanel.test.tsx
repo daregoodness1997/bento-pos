@@ -1,12 +1,71 @@
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen } from '@testing-library/react';
 
+import type { BentoData } from '../types/store';
 import Stock from '../pages/Stock';
-import { createSeedData } from '../store/seed';
+
+const baseData = (): BentoData => ({
+  version: 1,
+  settings: {
+    storeName: 'Test',
+    terminalId: 'T1',
+    receiptFooter: '',
+    showLogo: false,
+    cashEnabled: true,
+    transferEnabled: true,
+    posEnabled: true,
+    creditEnabled: false,
+    vatEnabled: false,
+    vatRate: 0.075,
+    openingCash: 0,
+    openingBank: 0,
+    openingCustomerDebts: 0,
+    openingVendorDebts: 0,
+    setupComplete: true,
+  },
+  users: [
+    {
+      id: 'u1',
+      name: 'Owner',
+      email: 'o@t.com',
+      password: 'p',
+      role: 'Owner',
+      pin: '1234',
+      initials: 'O',
+      createdAt: '2026-01-01T00:00:00.000Z',
+    },
+  ],
+  sessionUserId: 'u1',
+  locked: false,
+  customers: [],
+  vendors: [],
+  deliveries: [],
+  vendorPayments: [],
+  inventory: [
+    {
+      id: 'inv1',
+      name: 'Item',
+      category: 'Restaurant',
+      unit: 'kg',
+      openingStock: 10,
+      cost: 100,
+      reorderLevel: 2,
+      targetLevel: 20,
+    },
+  ],
+  menu: [],
+  sales: [],
+  debtPayments: [],
+  expenses: [],
+  losses: [],
+  stockCounts: [],
+  dayCloses: [],
+  auditEvents: [],
+});
 
 let mockStore: {
-  data: ReturnType<typeof createSeedData>;
-  currentUser: ReturnType<typeof createSeedData>['users'][number] | null;
+  data: BentoData;
+  currentUser: BentoData['users'][number] | null;
   can: () => boolean;
   [key: string]: unknown;
 };
@@ -33,7 +92,7 @@ jest.mock('context', () => ({
 
 describe('Stock quick actions', () => {
   beforeEach(() => {
-    const data = createSeedData();
+    const data = baseData();
     mockStore = {
       data,
       currentUser: data.users[0],

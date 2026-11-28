@@ -2289,3 +2289,33 @@
     font-size: 9px;
   }
 }
+
+  .sidepanel-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    display: flex;
+    justify-content: flex-end;
+  }
+
+  .sidepanel-overlay__backdrop {
+    position: absolute;
+    inset: 0;
+    border: 0;
+    background: rgba(0, 0, 0, 0.45);
+  }
+
+  .ticket-rail--overlay {
+    position: relative;
+    width: min(420px, 100vw);
+    max-width: 100vw;
+    height: 100%;
+    border-left: 1px solid #1e2a2c;
+    box-shadow: -16px 0 40px rgba(0, 0, 0, 0.35);
+  }
+
+  @media (max-width: 768px) {
+    .ticket-rail--overlay {
+      width: 100vw;
+    }
+  }

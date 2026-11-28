@@ -3,8 +3,9 @@ import path from 'path';
 import Database from 'better-sqlite3';
 import { app } from 'electron';
 
-import { createSeedData, DATA_VERSION } from 'store/seed';
 import type { BentoData } from 'types/store';
+
+import { DATA_VERSION } from '../store/seed';
 
 type CollectionKey = {
   [Key in keyof BentoData]: BentoData[Key] extends unknown[] ? Key : never;
@@ -166,5 +167,3 @@ export const closeDatabase = () => {
     database = null;
   }
 };
-
-export const seedDatabase = () => saveSnapshot(createSeedData());

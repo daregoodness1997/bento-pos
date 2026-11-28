@@ -45,10 +45,16 @@ interface ProtectedProps {
 
 const Protected = ({ children, permission = undefined }: ProtectedProps) => {
   const { isAuthenticated } = useAuth();
-  const { can } = useStore();
+  const { can, data } = useStore();
 
   if (!isAuthenticated) {
     return <Navigate to="/" replace />;
+  }
+
+  const needsSetup = !data.settings.setupComplete && can('manageSettings');
+
+  if (needsSetup && permission !== 'manageSettings') {
+    return <Navigate to="/app/setup" replace />;
   }
 
   if (permission && !can(permission)) {

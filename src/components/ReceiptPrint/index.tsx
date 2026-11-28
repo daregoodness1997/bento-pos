@@ -84,26 +84,24 @@ const ReceiptCopyPrint = ({
   </div>
 );
 
-const ReceiptPrint = memo(
-  ({ receipt, storeName, terminalId }: Props) => {
-    if (!receipt) {
-      return null;
-    }
+const ReceiptPrint = memo(({ receipt, storeName, terminalId }: Props) => {
+  if (!receipt) {
+    return null;
+  }
 
-    return (
-      <div aria-hidden="true" className="receipt-print-stack">
-        {RECEIPT_COPIES.map((copy) => (
-          <ReceiptCopyPrint
-            key={copy}
-            copy={copy}
-            receipt={receipt}
-            storeName={storeName}
-            terminalId={terminalId}
-          />
-        ))}
-      </div>
-    );
-  },
-);
+  return (
+    <div aria-hidden="true" className="receipt-print-stack">
+      {RECEIPT_COPIES.map((copy) => (
+        <ReceiptCopyPrint
+          key={copy}
+          copy={copy}
+          receipt={receipt}
+          storeName={storeName}
+          terminalId={terminalId}
+        />
+      ))}
+    </div>
+  );
+});
 
 export default ReceiptPrint;

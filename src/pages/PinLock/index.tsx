@@ -2,7 +2,7 @@ import { memo, useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { BackspaceIcon, LockIcon } from 'components';
-import { DEFAULT_PIN, useAuth } from 'context';
+import { useAuth } from 'context';
 
 const KEYS = [
   '1',
@@ -20,7 +20,7 @@ const KEYS = [
 ];
 
 const PinLock = () => {
-  const { unlock, logout, pin } = useAuth();
+  const { unlock, logout } = useAuth();
   const navigate = useNavigate();
   const [entry, setEntry] = useState('');
   const [error, setError] = useState('');
@@ -167,10 +167,6 @@ const PinLock = () => {
         >
           Use another account
         </button>
-
-        {pin === DEFAULT_PIN && (
-          <span className="pin-hint">Demo PIN: {DEFAULT_PIN}</span>
-        )}
       </section>
     </div>
   );
